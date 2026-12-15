@@ -728,36 +728,27 @@ namespace EricGameLauncher
                 {
                     var sw = Stopwatch.StartNew();
                     LogService.Write("Startup", "LoadData Enter");
-                if (ConfigService.RequiresMigration)
-                {
-                    if (WarmupMode)
+                    if (ConfigService.RequiresMigration)
                     {
-                        LogService.Write("Startup", "LoadData migration deferred, warmup window");
+                        if (!WarmupMode) Notifications.Notify(Text.T("DataFile_MigrationRequired"), NotificationLevel.Error);
                         return;
                     }
-                    MigrationOverlayControl.Visibility = Visibility.Visible;
-                    await Task.Delay(200);
-                    if (_lifetime.IsCancellationRequested) return;
-                    await MigrationService.RunMigrationAsync();
-                    if (_lifetime.IsCancellationRequested) return;
-                    MigrationOverlayControl.Visibility = Visibility.Collapsed;
-                }
 
-                LogService.Write("Startup", $"LoadData BeforeRefreshGlobal {sw.ElapsedMilliseconds}ms");
-                await ConfigService.RefreshGlobalAsync(_lifetime.Token);
-                if (_lifetime.IsCancellationRequested) return;
-                LogService.Write("Startup", $"LoadData AfterRefreshGlobal {sw.ElapsedMilliseconds}ms");
+                    LogService.Write("Startup", $"LoadData BeforeRefreshGlobal {sw.ElapsedMilliseconds}ms");
+                    await ConfigService.RefreshGlobalAsync(_lifetime.Token);
+                    if (_lifetime.IsCancellationRequested) return;
+                    LogService.Write("Startup", $"LoadData AfterRefreshGlobal {sw.ElapsedMilliseconds}ms");
 
-                var loadedItems = ConfigService.LoadItems();
-                var loadedRecycleItems = ConfigService.LoadRecycleBinItems();
-                ApplyItemData(loadedItems, loadedRecycleItems);
-                AppGrid.ItemsSource = _viewItems;
-                LogService.Write("Startup", $"LoadData PopulatedCollections all={_allItems.Count} recycle={_recycleItems.Count}");
+                    var loadedItems = ConfigService.LoadItems();
+                    var loadedRecycleItems = ConfigService.LoadRecycleBinItems();
+                    ApplyItemData(loadedItems, loadedRecycleItems);
+                    AppGrid.ItemsSource = _viewItems;
+                    LogService.Write("Startup", $"LoadData PopulatedCollections all={_allItems.Count} recycle={_recycleItems.Count}");
 
                     LogService.Write("Startup", $"LoadData AfterPreloadTasks {sw.ElapsedMilliseconds}ms");
                 }
             }
-            catch (Exception ex) { if (!_lifetime.IsCancellationRequested) { MigrationOverlayControl.Visibility = Visibility.Collapsed; ShowOperationError(ex); } }
+            catch (Exception ex) { if (!_lifetime.IsCancellationRequested) ShowOperationError(ex); }
         }
 
         private void SyncFromCore()
@@ -1813,7 +1804,6 @@ namespace EricGameLauncher
 
                 EmptyStateControl?.ApplyLocalization();
 
-                MigrationOverlayControl?.ApplyLocalization();
                 HistoryOverlayControl?.ApplyLocalization();
                 RefreshAnnouncementList();
                 Text.FlushSummary();

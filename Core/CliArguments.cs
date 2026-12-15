@@ -51,7 +51,7 @@ internal static class CliArguments
             "settings" => ["list", "get", "set"],
             "update" => ["check", "install", "repair", "history"],
             "storage" => ["status", "switch"],
-            "config" => ["export", "import"],
+            "config" => ["export", "import", "import-legacy"],
             "announcements" => ["list", "read"],
             _ => []
         };
@@ -62,6 +62,10 @@ internal static class CliArguments
             if (result.ContainsKey("replace") && result.ContainsKey("merge")) throw Error(command);
             if (result.ContainsKey("export") && result.Keys.Any(key => key is not ("export" or "path"))) throw Error(command);
             if (result.ContainsKey("preview") && (result.ContainsKey("replace") || result.ContainsKey("merge"))) throw Error(command);
+            bool legacy = result.ContainsKey("import-legacy");
+            bool recycleSource = result.ContainsKey("recycle-source");
+            if (legacy && (result.ContainsKey("settings") || result.ContainsKey("items") || recycleSource == result.ContainsKey("preview"))
+                || !legacy && recycleSource) throw Error(command);
         }
         if (command == "uninstall" && result.ContainsKey("keep-data") && result.ContainsKey("remove-data")) throw Error(command);
         if (command == "add" && (!result.ContainsKey("path") || string.IsNullOrWhiteSpace(result["path"]))) throw Error("--path");

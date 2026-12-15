@@ -1,0 +1,34 @@
+productName: EricGameLauncher
+productId: EricSoft.EricGameLauncher
+publisher: EricSoft
+mainExecutable: EricGameLauncher.exe
+version:
+  file: ../Version.cs
+  field: Version
+architecture: x64
+minimumWindowsBuild: 26100
+requiredPayloadFiles:
+  - EricGameLauncher.dll
+  - EricGameLauncher.Cli.dll
+companionExecutables:
+  - EricGameLauncher.Cli.exe
+protectedPaths:
+  - Data
+  - Cache
+  - storage.mode
+defaultInstallSubdirectory: '{UserPrograms}\{publisher}\{productName}'
+installDirectoryName: '{productName}'
+tempSubdirectory: 'EricSoft\{productName}'
+appUserModelId: '{productId}'
+uninstallerName: Uninstall.exe
+defaultKeepData: false
+dataLocations:
+  - type: directory
+    path: '%ProgramData%\EricSoft\{productName}'
+startupScope: user
+startupExecutable: '{mainExecutable}'
+startupArguments:
+  - '-service'
+startupValueName: '{productName}'
+postInstallMode: disabled
+icon: ico.ico

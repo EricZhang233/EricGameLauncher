@@ -7,7 +7,7 @@ internal static class StoragePolicy
         if (Installation.InstallRegistration.Find(installDirectory) != null) return true;
         if (IsProtectedDirectory(installDirectory)) return true;
         if (!CanWriteDirectory(installDirectory)) return true;
-        string data = Path.Combine(installDirectory, "Data");
+        string data = updater.cfgver.StoragePaths.PortableHistory(installDirectory)[^1];
         return Directory.Exists(data) && !CanWriteDirectory(data);
     }
 

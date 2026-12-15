@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 
 namespace EricGameLauncher;
@@ -13,8 +11,7 @@ public static class LaunchCountCache
     private static Dictionary<string, long> _counts = new(StringComparer.OrdinalIgnoreCase);
     public static event Action? Changed;
 
-    public static string CacheFilePath => Path.Combine(ConfigService.SystemCachePath, "launch-counts-" +
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(ConfigService.CurrentDataPath).ToUpperInvariant())))[..16] + ".json");
+    public static string CacheFilePath => updater.cfgver.StoragePaths.LaunchCountsFile(ConfigService.SystemCachePath, ConfigService.CurrentDataPath);
 
     public static void Populate(IEnumerable<AppItem> items)
     {

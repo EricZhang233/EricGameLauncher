@@ -1,1 +1,10 @@
-[]
+storagePaths:
+  globalConfig:
+    - '%ProgramData%\eric\EricGameLauncher'
+    - '%ProgramData%\EricSoft\EricGameLauncher'
+  cache:
+    - '%TEMP%\eric\ericgamelauncher'
+    - '%TEMP%\EricSoft\ericgamelauncher'
+  portableConfig:
+    - 'Data'
+contentRules: []

@@ -315,11 +315,6 @@
 
         <local:PropertyPanelControl x:Name="PropertyControl" Grid.Row="1" Canvas.ZIndex="2000"/>
 
-        <local:MigrationOverlayControl x:Name="MigrationOverlayControl"
-              Grid.RowSpan="2"
-              Visibility="Collapsed"
-              Canvas.ZIndex="2000"/>
-
         <local:UpdateHistoryOverlayControl x:Name="HistoryOverlayControl"
               Grid.RowSpan="2"
               Visibility="Collapsed"

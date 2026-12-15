@@ -33,6 +33,13 @@ namespace EricGameLauncher
                 try
                 {
                     LogService.Write("Startup", "OnLaunched start");
+                    if (MigrationService.CheckStartupStorage())
+                    {
+                        using var restarted = MigrationService.RestartCurrentProcess(Environment.GetCommandLineArgs().Skip(1));
+                        LogService.FlushAndStop();
+                        Environment.Exit(0);
+                        return;
+                    }
                     ConfigService.Initialize();
                     JumpListService.Initialize();
                     QuickStartService.SyncAutoStart();

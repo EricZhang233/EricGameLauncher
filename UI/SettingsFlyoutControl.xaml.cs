@@ -302,7 +302,7 @@ public sealed partial class SettingsFlyoutControl : UserControl
                 : information.GeneratedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.CurrentCulture)));
     }
 
-    internal (ContentDialog Dialog, Button Import, Button Export) CreateConfigurationDialog(XamlRoot root)
+    internal (ContentDialog Dialog, Button Import, Button Export, Button LegacyImport) CreateConfigurationDialog(XamlRoot root)
     {
         double viewWidth = root.Size.Width > 0 ? root.Size.Width : 950;
         double dialogWidth = Math.Max(560, viewWidth * 0.80);
@@ -310,11 +310,16 @@ public sealed partial class SettingsFlyoutControl : UserControl
             Content = new TextBlock { Text = Text.T("ConfigArchive_Import"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center } };
         var export = new Button { HorizontalAlignment = HorizontalAlignment.Stretch,
             Content = new TextBlock { Text = Text.T("ConfigArchive_Export"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center } };
+        var importLegacy = new Button { HorizontalAlignment = HorizontalAlignment.Stretch,
+            Content = new TextBlock { Text = Text.T("ConfigArchive_ImportLegacy"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center } };
         var actions = new Grid { ColumnSpacing = 8 };
         actions.ColumnDefinitions.Add(new ColumnDefinition());
         actions.ColumnDefinitions.Add(new ColumnDefinition());
-        Grid.SetColumn(export, 1);
+        actions.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(importLegacy, 1);
+        Grid.SetColumn(export, 2);
         actions.Children.Add(import);
+        actions.Children.Add(importLegacy);
         actions.Children.Add(export);
         var status = new InfoBar { IsOpen = true, IsClosable = false, Message = Text.T("ConfigArchive_Operation") };
         var progress = new ProgressRing { Width = 24, Height = 24, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left };
@@ -342,13 +347,14 @@ public sealed partial class SettingsFlyoutControl : UserControl
             CloseButtonText = Text.T("ConfigArchive_Close"), DefaultButton = ContentDialogButton.Close };
         dialog.Resources["ContentDialogMaxWidth"] = dialogWidth;
         ConfigurationArchive? archive = null;
+        LegacyProgramImport? legacy = null;
         ConfigurationImportPlan? plan = null;
         bool working = false;
-        ConfigurationSections Sections() => (selection.Settings.IsChecked == true ? ConfigurationSections.Settings : 0)
-            | (selection.Items.IsChecked == true ? ConfigurationSections.Items : 0);
+        ConfigurationSections Sections() => legacy?.Sections ?? ((selection.Settings.IsChecked == true ? ConfigurationSections.Settings : 0)
+            | (selection.Items.IsChecked == true ? ConfigurationSections.Items : 0));
         void UpdatePrimary()
         {
-            dialog.PrimaryButtonText = archive == null ? "" : Text.T("ConfigArchive_BeginImport");
+            dialog.PrimaryButtonText = archive == null ? "" : Text.T(legacy == null ? "ConfigArchive_BeginImport" : "ConfigArchive_BeginLegacyImport");
             dialog.IsPrimaryButtonEnabled = !working && archive != null && plan != null && Sections() != 0
                 && (!plan.HasConflicts || replace.IsChecked == true || merge.IsChecked == true);
         }
@@ -362,7 +368,7 @@ public sealed partial class SettingsFlyoutControl : UserControl
         void SetWorking(bool value)
         {
             working = value;
-            import.IsEnabled = export.IsEnabled = selection.Settings.IsEnabled = selection.Items.IsEnabled = replace.IsEnabled = merge.IsEnabled = !value;
+            import.IsEnabled = importLegacy.IsEnabled = export.IsEnabled = selection.Settings.IsEnabled = selection.Items.IsEnabled = replace.IsEnabled = merge.IsEnabled = !value;
             progress.IsActive = value;
             progress.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
             dialog.CloseButtonText = value ? "" : Text.T("ConfigArchive_Close");
@@ -374,6 +380,7 @@ public sealed partial class SettingsFlyoutControl : UserControl
         void ClearImport()
         {
             archive = null;
+            legacy = null;
             plan = null;
             selection.Content.Visibility = conflicts.Visibility = Visibility.Collapsed;
             ShowStatus(Text.T("ConfigArchive_Operation"));
@@ -414,6 +421,24 @@ public sealed partial class SettingsFlyoutControl : UserControl
             finally { SetWorking(false); }
             if (archive != null) await RefreshPlanAsync();
         };
+        importLegacy.Click += async (_, _) =>
+        {
+            if (working) return;
+            ClearImport();
+            SetWorking(true);
+            try
+            {
+                string? path = WindowsFolders.Pick(OwnerWindowHandle, Text.T("ConfigArchive_ImportLegacy"));
+                if (path == null) return;
+                ShowStatus(Text.T("ConfigArchive_Working"));
+                legacy = await Task.Run(() => LegacyProgramImport.Open(path));
+                archive = legacy.Archive;
+                ShowStatus(string.Format(Text.T("ConfigArchive_LegacyPreview"), legacy.DataDirectory, legacy.ProgramDirectory), InfoBarSeverity.Warning);
+            }
+            catch (Exception ex) { ShowStatus(ex.Message, InfoBarSeverity.Error); }
+            finally { SetWorking(false); }
+            if (archive != null) await RefreshPlanAsync();
+        };
         export.Click += async (_, _) =>
         {
             if (working) return;
@@ -446,10 +471,17 @@ public sealed partial class SettingsFlyoutControl : UserControl
             {
                 var selectedArchive = archive;
                 var selectedPlan = plan;
-                var result = await Task.Run(() => selectedArchive.Import(sections, mode, selectedPlan));
+                var selectedLegacy = legacy;
+                var legacyResult = selectedLegacy == null ? null : await Task.Run(() => selectedLegacy.Import(mode, selectedPlan));
+                var result = legacyResult?.Configuration ?? await Task.Run(() => selectedArchive.Import(sections, mode, selectedPlan));
                 string message = (sections & ConfigurationSections.Items) != 0
                     ? string.Format(Text.T("ConfigArchive_Imported"), result.Added, result.Skipped) : Text.T("ConfigArchive_SettingsImported");
                 bool warning = false;
+                if (legacyResult != null)
+                {
+                    warning = legacyResult.CleanupWarning != null;
+                    message += "\n" + (legacyResult.CleanupWarning ?? Text.T("ConfigArchive_LegacyRecycled"));
+                }
                 if ((sections & ConfigurationSections.Settings) != 0)
                 {
                     if (!QuickStartService.SetEnabled(ConfigService.QuickStart)) { warning = true; message += "\n" + Text.T("ConfigArchive_QuickStartFailed"); }
@@ -462,6 +494,7 @@ public sealed partial class SettingsFlyoutControl : UserControl
                 Sync();
                 dialog.Title = Text.T("ConfigArchive_Title");
                 ((TextBlock)import.Content).Text = Text.T("ConfigArchive_Import");
+                ((TextBlock)importLegacy.Content).Text = Text.T("ConfigArchive_ImportLegacy");
                 ((TextBlock)export.Content).Text = Text.T("ConfigArchive_Export");
                 selection.Settings.Content = Text.T("ConfigArchive_Settings");
                 selection.Items.Content = Text.T("ConfigArchive_Items");
@@ -472,7 +505,12 @@ public sealed partial class SettingsFlyoutControl : UserControl
                 UpdateConflictDescription();
                 ShowStatus(message, warning ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
             }
-            catch (ConfigurationChangedException) { changed = true; ShowStatus(Text.T("ConfigArchive_Changed"), InfoBarSeverity.Warning); }
+            catch (ConfigurationChangedException)
+            {
+                if (legacy == null) changed = true;
+                else ClearImport();
+                ShowStatus(Text.T(changed ? "ConfigArchive_Changed" : "ConfigArchive_LegacyChanged"), InfoBarSeverity.Warning);
+            }
             catch (Exception ex) { ShowStatus(ex.Message, InfoBarSeverity.Error); }
             finally { SetWorking(false); }
             if (changed) await RefreshPlanAsync();
@@ -487,7 +525,7 @@ public sealed partial class SettingsFlyoutControl : UserControl
         merge.Unchecked += (_, _) => UpdateConflictDescription();
         dialog.Closing += (_, args) => { if (working) args.Cancel = true; };
         UpdatePrimary();
-        return (dialog, import, export);
+        return (dialog, import, export, importLegacy);
     }
 
     private void UpdateStorageModeUI()

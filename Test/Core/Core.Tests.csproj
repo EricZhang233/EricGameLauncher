@@ -14,5 +14,7 @@
     <Compile Include="../../Core/StaRefreshQueue.cs" Link="Production/StaRefreshQueue.cs" />
     <Compile Include="../../Components/updater.main/UpdateTransaction.cs" Link="Production/UpdateTransaction.cs" />
     <Compile Include="../../Components/updater.cfgver/MigrationRules.cs" Link="Production/MigrationRules.cs" />
+    <Compile Include="../../Components/updater.cfgver/StoragePaths.cs;../../Components/updater.cfgver/StorageDocuments.cs;../../Components/updater.cfgver/StartupStorageMigration.cs" Link="Production/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../Components/updater.cfgver/migration_rules.yaml" LogicalName="EricGameLauncher.MigrationRules.yaml" />
   </ItemGroup>
 </Project>

@@ -17,7 +17,7 @@
 </div>
 <div align="center">
 
-<img src="../../ico.ico" width="64" height="64" alt="Eric Game Launcher icon" />
+<img src="../../installer/ico.ico" width="64" height="64" alt="Eric Game Launcher icon" />
 <h1>Eric Game Launcher</h1>
 <p><strong>Bring Game Launching Back to Purity and Speed</strong></p>
 <p>
@@ -89,10 +89,10 @@ The same Setup EXE provides Install and Extract. Choose based on how you want to
 
 1. Open the Setup EXE and choose Install on the home page.
 2. Choose the installation directory. The default is `%LocalAppData%\Programs\EricSoft\EricGameLauncher`, or you can select another location. Paths with spaces or non-ASCII characters are supported.
-3. Confirm the shortcut options: the Start menu shortcut is required; the desktop shortcut is optional and unchecked by default.
-4. Review the confirmation page and start installation. When finished, launch the application from the result page, Start menu or desktop shortcut.
+3. Choose shortcuts and login startup. The Start menu shortcut is enabled by default. The desktop shortcut and login startup are off by default.
+4. Review the confirmation page and start installation. Open the app from the result page or a shortcut when installation finishes.
 
-Installed mode stores settings, the library, recycled items and icons in `%ProgramData%\eric\EricGameLauncher` and does not offer a switch to portable data storage. The installer maintains shortcuts, so the application's shortcut management menu is hidden. Opening the Setup EXE again detects the existing installation and displays an upgrade confirmation page.
+Installed mode stores settings, the library, recycled items and icons in `%ProgramData%\EricSoft\EricGameLauncher`. The installer manages shortcuts for installed copies.
 
 ### Deploy a portable copy
 
@@ -106,20 +106,14 @@ Installed mode stores settings, the library, recycled items and icons in `%Progr
 
 Once portable data storage is configured, close the launcher before moving or copying the whole program directory, keeping its `Data` folder intact. The destination computer still needs the runtime dependencies, and game paths must match its actual installation locations. Temporary caches and launch counts do not travel with the directory. You can also transfer data through [configuration backup and restore](#backup).
 
-#### Advanced: rename the EXE to ZIP and extract it directly
+#### Extract the portable ZIP directly
 
-Users familiar with file extensions and archives can extract the application files directly from the EXE without running the installer.
-
-1. Make a copy of the downloaded `EricGameLauncher_Setup_<version>.exe`. Enable file name extensions in File Explorer, then change the copy's `.exe` extension to `.zip`, for example `EricGameLauncher_Setup_<version>.zip`.
-2. Open the renamed file as a ZIP archive and extract all its contents to a writable program directory.
-3. Run `EricGameLauncher.exe` in the extracted directory, then follow step 4 above to check and configure portable data storage. The required x64 runtime dependencies must still be installed.
-
-The result is a set of application files for portable deployment, including the main program, command-line program and their dependencies. These are the same application files produced by Extract on the installer's home page, **without the installer or uninstaller**. Keep all extracted contents together instead of copying only the main EXE. This operation does not register an installation or create shortcuts automatically.
+Download `EricGameLauncher_<version>.zip` from [Releases](https://github.com/EricZhang233/EricGameLauncher/releases/latest), extract all files into a writable directory, and run `EricGameLauncher.exe`. Follow step 4 above to check the storage mode and install the required x64 runtime dependencies.
 
 ### Update, migrate and remove
 
-*   **Update an installed copy**: Use the application's updater, or run the Setup EXE again and choose Upgrade. The registered installation directory is retained, and the Start menu shortcut and any corresponding desktop shortcut that currently exists are updated.
-*   **Update a portable copy**: Use the application's updater. It remains an extracted deployment and continues reading data according to its current storage mode.
+*   **Update an installed copy**. Use the application's updater, or run the Setup EXE and choose Upgrade. The upgrade uses the registered directory and shortcut choices. If you have 1.4.0 installed, download and run the new Setup for this first upgrade.
+*   **Update a portable copy**. Use the application's updater. If you are using a portable copy of 1.4.0, close the app and extract the new portable ZIP over the current program directory, keeping the existing `Data` folder. Your storage mode stays the same.
 *   **Switch to installed mode**: First switch the current extracted copy to System data storage and confirm that migration has finished, then run the Setup EXE to install. You can also export a configuration backup and import it into the installed copy.
 *   **Uninstall an installed copy**: Use **Windows Settings → Apps → Installed apps**, or run `Uninstall.exe` in the installation directory. The fixed system data directory is removed by default. Select Keep data to retain settings, items and icons; the success screen shows their location.
 *   **Remove a portable copy**: Remove shortcuts created through the application, turn off Quick Start and exit, then delete that copy's program directory. Portable data is in its `Data` folder, so export a backup first if you want to keep it. System-mode data is stored in the system data directory and is not deleted with the program directory.
@@ -207,6 +201,8 @@ The Recycle Bin also supports emptying in one click, which starts the same 72-ho
 <a name="backup"></a>
 
 ### Configuration backup and restore
+
+Choose **Import from an older copy** and select the folder of a closed portable copy. EGL reads its `Data` folder when present and checks the old system data location otherwise. After a successful import, EGL moves the selected program folder and its contents to the Recycle Bin. The shared system data directory is retained.
 
 Click the configuration import/export icon in **Settings → Data** to back up, restore and view results in one dialog. This is available in installed and extracted copies and in both data storage modes.
 
@@ -320,11 +316,13 @@ Game scanning reads local disks and installation records. Store app classificati
 <details>
 <summary><b>Where is my data stored?</b></summary>
 
-**System mode** stores data in `%ProgramData%\eric\EricGameLauncher`: `settings.yaml` holds settings, `items.yaml` holds the library and recycled items, and `ico` holds icons. Installed copies always use this location. Copies using the same system data directory share this data.
+**System mode** stores data in `%ProgramData%\EricSoft\EricGameLauncher`. The `settings.yaml` file holds settings, `items.yaml` holds the library and recycled items, and `ico` holds icons. Installed copies always use this location. Copies using the same system data directory share this data.
+
+At System-mode startup, the configuration updater looks for the newest usable historical copy when the latest location has no usable configuration. The app restarts after moving the configuration into place. You can also use **Import from an older copy** in Settings.
 
 **Portable mode** stores data in the program directory's `Data` folder. Extracted copies can switch between system and portable modes when the program and data directories are writable and are outside protected locations such as `Program Files` and Windows directories. Switching migrates configuration and icons; write-restricted locations use system mode only.
 
-Temporary caches and launch counts are stored in `%TEMP%\eric\ericgamelauncher`. To back up or transfer configuration, use [configuration import and export](#backup) in Settings instead of organizing the files manually.
+Temporary caches and launch counts are stored in `%TEMP%\EricSoft\ericgamelauncher`. To back up or transfer configuration, use [configuration import and export](#backup) in Settings.
 </details>
 
 <details>

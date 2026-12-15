@@ -141,9 +141,7 @@ public sealed class ConfigurationArchive
     {
         using var operation = LogService.StartOperation("Config", "ExportConfigurationArchive");
         if (!Path.GetExtension(destination).Equals(".zip", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(Text.T("ConfigArchive_ZipRequired"));
-        Dictionary<string, byte[]> contents = new(StringComparer.OrdinalIgnoreCase);
-        int missing = 0;
-        long iconBytes = 0;
+        ConfigurationArchive snapshot;
         lock (ConfigPersistence.Gate)
         {
             string root = ConfigService.ConfigurationDirectory();
@@ -152,56 +150,16 @@ public sealed class ConfigurationArchive
             if (ConfigService.LoadError != null || ConfigService.RequiresMigration) throw new InvalidDataException(ConfigService.LoadError ?? Text.T("DataFile_MigrationRequired"));
             var settings = ConfigPersistence.Read<AppSettings>(Path.Combine(root, "settings.yaml"));
             var items = ConfigPersistence.Read<ItemsData>(Path.Combine(root, "items.yaml"));
-            ValidateItems(items);
-            string? StoreIcon(string? reference)
-            {
-                if (string.IsNullOrWhiteSpace(reference)) return null;
-                string expanded = Environment.ExpandEnvironmentVariables(reference);
-                string source = Path.IsPathRooted(expanded) ? expanded
-                    : expanded.StartsWith("ico/", StringComparison.OrdinalIgnoreCase) || expanded.StartsWith("ico\\", StringComparison.OrdinalIgnoreCase) || (!expanded.Contains('/') && !expanded.Contains('\\'))
-                        ? Path.Combine(root, "ico", Path.GetFileName(expanded)) : Path.GetFullPath(expanded);
-                if (!File.Exists(source)) { missing++; return null; }
-                if (new FileInfo(source).Length > MaximumFileSize) throw new InvalidDataException(Text.T("ConfigArchive_IconTooLarge"));
-                byte[] bytes = File.ReadAllBytes(source);
-                if (bytes.Length == 0 || bytes.LongLength > MaximumFileSize) throw new InvalidDataException(Text.T("ConfigArchive_IconTooLarge"));
-                string extension = Path.GetExtension(source).TrimStart('.').ToLowerInvariant();
-                if (!Regex.IsMatch(extension, "^[a-z0-9]{1,12}$", RegexOptions.CultureInvariant)) extension = "png";
-                string name = "icons/" + Hash(bytes) + "." + extension;
-                if (contents.TryAdd(name, bytes)) iconBytes += bytes.LongLength;
-                if (iconBytes > MaximumTotalSize) throw Invalid();
-                return name;
-            }
-            foreach (var item in items.Items.Concat(items.RecycleBinItems)) item.Icon = StoreIcon(item.Icon);
-            if (!string.IsNullOrWhiteSpace(settings.AppIconPath))
-            {
-                string custom = Environment.ExpandEnvironmentVariables(settings.AppIconPath);
-                int index = 0;
-                if (!File.Exists(custom) && custom.LastIndexOf(',') is int comma && comma > 0 && int.TryParse(custom[(comma + 1)..], out index)) custom = custom[..comma];
-                using var icon = IconHelper.ExtractLargestIcon(custom, index);
-                if (icon != null)
-                {
-                    using var output = new MemoryStream();
-                    icon.Save(output);
-                    byte[] bytes = output.ToArray();
-                    settings.AppIconPath = "icons/" + Hash(bytes) + ".ico";
-                    if (contents.TryAdd(settings.AppIconPath, bytes)) iconBytes += bytes.LongLength;
-                    if (iconBytes > MaximumTotalSize) throw Invalid();
-                }
-                else { settings.AppIconPath = StoreIcon(Path.GetFullPath(custom)) ?? ""; }
-            }
-            contents.Add("settings.yaml", Encode(settings));
-            contents.Add("items.yaml", Encode(items));
+            snapshot = BuildSnapshot(root, settings, items, Path.GetFileName(destination), AppVersion.DisplayVersion);
         }
-        if (contents.Count > 49999 || contents.Any(x => x.Value.Length == 0 || x.Value.LongLength > MaximumFileSize) || contents.Sum(x => (long)x.Value.Length) > MaximumTotalSize) throw Invalid();
-        var manifest = new Manifest { Format = Format, Version = 1, ConfigVersion = ConfigService.CurrentConfigVersion, AppVersion = AppVersion.DisplayVersion,
-            ExportedAt = DateTimeOffset.UtcNow, MissingIcons = missing };
-        new ConfigurationArchive(contents, manifest, Path.GetFileName(destination)).Validate();
+        var manifest = new Manifest { Format = Format, Version = 1, ConfigVersion = ConfigService.CurrentConfigVersion,
+            AppVersion = AppVersion.DisplayVersion, ExportedAt = snapshot.Information.GeneratedAt, MissingIcons = snapshot.MissingIcons };
         string temporary = Path.GetFullPath(destination) + ".tmp." + Guid.NewGuid().ToString("N");
         try
         {
             using (var archive = ZipFile.Open(temporary, ZipArchiveMode.Create))
             {
-                foreach (var file in contents.Append(new KeyValuePair<string, byte[]>(IdentifierFile, JsonSerializer.SerializeToUtf8Bytes(manifest))))
+                foreach (var file in snapshot.files.Append(new KeyValuePair<string, byte[]>(IdentifierFile, JsonSerializer.SerializeToUtf8Bytes(manifest))))
                 {
                     using var output = archive.CreateEntry(file.Key, CompressionLevel.Optimal).Open();
                     output.Write(file.Value);
@@ -210,7 +168,201 @@ public sealed class ConfigurationArchive
             File.Move(temporary, Path.GetFullPath(destination), true);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
-        return missing;
+        return snapshot.MissingIcons;
+    }
+
+    internal static ConfigurationArchive ReadLegacyDirectory(string root, string version, out ConfigurationSections sections)
+    {
+        string settingsPath = Path.Combine(root, "settings.yaml");
+        string itemsPath = Path.Combine(root, "items.yaml");
+        sections = (File.Exists(settingsPath) ? ConfigurationSections.Settings : 0)
+            | (File.Exists(itemsPath) ? ConfigurationSections.Items : 0);
+        AppSettings settings;
+        ItemsData items;
+        if (sections == 0)
+        {
+            string combinedPath = Path.Combine(root, "config.yaml");
+            if (File.Exists(combinedPath))
+            {
+                byte[] yaml = ReadLegacyFile(combinedPath);
+                RequireLegacyKeys(yaml, "settings", "items", "recycleBin");
+                var combined = Decode<LegacyConfiguration>(yaml);
+                settings = combined.Settings;
+                items = new() { Version = combined.Version, Items = combined.Items, RecycleBinItems = combined.RecycleBinItems };
+            }
+            else
+            {
+                string jsonPath = Path.Combine(root, "config.json");
+                if (!File.Exists(jsonPath)) throw new InvalidDataException(Text.T("ConfigArchive_LegacyMissing"));
+                (settings, items) = ReadLegacyJson(ReadLegacyFile(jsonPath));
+            }
+            sections = ConfigurationSections.Settings | ConfigurationSections.Items;
+        }
+        else
+        {
+            settings = new();
+            items = new();
+            if (sections.HasFlag(ConfigurationSections.Settings))
+            {
+                byte[] yaml = ReadLegacyFile(settingsPath);
+                RequireLegacyKeys(yaml, "launchMode", "closeAfterLaunch", "quickStart", "iconSize", "updateChannel",
+                    "window", "githubToken", "appIconPath", "appTitle", "language");
+                settings = Decode<AppSettings>(yaml);
+            }
+            if (sections.HasFlag(ConfigurationSections.Items))
+            {
+                byte[] yaml = ReadLegacyFile(itemsPath);
+                RequireLegacyKeys(yaml, "items", "recycleBin");
+                items = Decode<ItemsData>(yaml);
+            }
+        }
+
+        if (settings == null || items.Items == null || items.RecycleBinItems == null || items.Items.Concat(items.RecycleBinItems).Any(item => item?.Actions?.Main == null))
+            throw Invalid();
+        if (string.IsNullOrWhiteSpace(settings.Language)) settings.Language = "system";
+        var recycled = items.Items.Where(item => item.Status != 0).Concat(items.RecycleBinItems).ToList();
+        items.Items = items.Items.Where(item => item.Status == 0).ToList();
+        items.RecycleBinItems = recycled;
+        int sequence = 0;
+        foreach (var item in items.Items.Concat(recycled))
+        {
+            if (string.IsNullOrWhiteSpace(item.Id))
+                item.Id = PathHashHelper.GetPathHash(string.IsNullOrWhiteSpace(item.Actions!.Main!.Path) ? "item:" + sequence : item.Actions.Main.Path);
+            sequence++;
+        }
+        var recycleIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int index = 0; index < recycled.Count; index++)
+        {
+            var item = recycled[index];
+            item.Status = (int)AppItemStatus.Recycled;
+            if (string.IsNullOrWhiteSpace(item.RecycleId) || !recycleIds.Add(item.RecycleId))
+            {
+                int suffix = index;
+                do { item.RecycleId = PathHashHelper.GetPathHash(item.Id + ":" + suffix++); } while (!recycleIds.Add(item.RecycleId));
+            }
+        }
+        return BuildSnapshot(root, settings, items, Path.GetFileName(root), version);
+    }
+
+    internal bool Matches(ConfigurationArchive other)
+        => files.Count == other.files.Count && MissingIcons == other.MissingIcons
+            && files.All(file => other.files.TryGetValue(file.Key, out var bytes) && file.Value.AsSpan().SequenceEqual(bytes));
+
+    private sealed class LegacyConfiguration : ItemsData
+    {
+        public LegacyConfiguration() { }
+        public AppSettings Settings { get; set; } = new();
+    }
+
+    private static void RequireLegacyKeys(byte[] bytes, params string[] knownKeys)
+    {
+        var keys = Decode<Dictionary<string, object?>>(bytes);
+        if (!knownKeys.Any(keys.ContainsKey)) throw Invalid();
+    }
+
+    private static readonly JsonSerializerOptions LegacyJson = new() { PropertyNameCaseInsensitive = true, MaxDepth = 64 };
+
+    private static (AppSettings Settings, ItemsData Items) ReadLegacyJson(byte[] bytes)
+    {
+        var config = JsonSerializer.Deserialize<LegacyJsonConfiguration>(bytes, LegacyJson);
+        if (config?.Version != 3 || config.Settings.ValueKind != JsonValueKind.Object || config.Items == null || config.RecycleBinItems == null) throw Invalid();
+        var settings = config.Settings.Deserialize<AppSettings>(LegacyJson) ?? throw Invalid();
+        if (config.Settings.TryGetProperty("windowBounds", out var bounds))
+        {
+            if (bounds.ValueKind == JsonValueKind.String)
+            {
+                using var parsed = JsonDocument.Parse(bounds.GetString() ?? "");
+                bounds = parsed.RootElement.Clone();
+            }
+            var size = bounds.Deserialize<int[]>(LegacyJson);
+            if (size?.Length == 4) settings.Window = new() { X = size[0], Y = size[1], Width = size[2], Height = size[3] };
+        }
+        return (settings, new ItemsData
+        {
+            Items = config.Items.Select(ConvertLegacyItem).ToList(),
+            RecycleBinItems = config.RecycleBinItems.Select(ConvertLegacyItem).ToList()
+        });
+    }
+
+    private static AppItemDto ConvertLegacyItem(LegacyJsonItem item) => new()
+    {
+        Id = item.Id, Status = item.Status, DeletedAt = item.DeletedAt, Title = item.Title, Icon = item.IconPath,
+        Platform = item.Platform, CustomMenu = string.IsNullOrWhiteSpace(item.CustomMenu) ? null
+            : JsonSerializer.Deserialize<List<CustomMenuItem>>(item.CustomMenu, LegacyJson),
+        Actions = new()
+        {
+            Main = item.MainAction, Manager = item.ManagerAction,
+            Alt = item.AltAction == null ? null : new() { Enabled = item.AltAction.Enabled, Command = item.AltAction.Path, IsAdmin = item.AltAction.IsAdmin },
+            Alongside = item.AlongsideAction == null ? null : new() { Enabled = item.AlongsideAction.Enabled, Command = item.AlongsideAction.Path, IsAdmin = item.AlongsideAction.IsAdmin }
+        }
+    };
+
+    private sealed record LegacyJsonConfiguration(int Version, JsonElement Settings, List<LegacyJsonItem> Items, List<LegacyJsonItem> RecycleBinItems);
+    private sealed record LegacyJsonItem(string Id, int Status, DateTimeOffset? DeletedAt, string? Title, string? IconPath, string? Platform,
+        string? CustomMenu, AppItemDto.ActionDto? MainAction, AppItemDto.ActionDto? ManagerAction, LegacyJsonAction? AltAction, LegacyJsonAction? AlongsideAction);
+    private sealed record LegacyJsonAction(bool Enabled, string? Path, bool IsAdmin);
+
+    private static byte[] ReadLegacyFile(string path)
+    {
+        if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw Invalid();
+        using var stream = File.OpenRead(path);
+        if (stream.Length is < 1 or > MaximumFileSize) throw Invalid();
+        var bytes = new byte[(int)stream.Length];
+        stream.ReadExactly(bytes);
+        return bytes;
+    }
+
+    private static ConfigurationArchive BuildSnapshot(string root, AppSettings settings, ItemsData items, string originalName, string version)
+    {
+        ValidateItems(items);
+        Dictionary<string, byte[]> contents = new(StringComparer.OrdinalIgnoreCase);
+        int missing = 0;
+        long iconBytes = 0;
+        string? StoreIcon(string? reference)
+        {
+            if (string.IsNullOrWhiteSpace(reference)) return null;
+            string expanded = Environment.ExpandEnvironmentVariables(reference);
+            string source = Path.IsPathRooted(expanded) ? expanded
+                : expanded.StartsWith("ico/", StringComparison.OrdinalIgnoreCase) || expanded.StartsWith("ico\\", StringComparison.OrdinalIgnoreCase) || (!expanded.Contains('/') && !expanded.Contains('\\'))
+                    ? Path.Combine(root, "ico", Path.GetFileName(expanded)) : Path.GetFullPath(expanded);
+            if (!File.Exists(source)) { missing++; return null; }
+            if (new FileInfo(source).Length > MaximumFileSize) throw new InvalidDataException(Text.T("ConfigArchive_IconTooLarge"));
+            byte[] bytes = File.ReadAllBytes(source);
+            if (bytes.Length == 0 || bytes.LongLength > MaximumFileSize) throw new InvalidDataException(Text.T("ConfigArchive_IconTooLarge"));
+            string extension = Path.GetExtension(source).TrimStart('.').ToLowerInvariant();
+            if (!Regex.IsMatch(extension, "^[a-z0-9]{1,12}$", RegexOptions.CultureInvariant)) extension = "png";
+            string name = "icons/" + Hash(bytes) + "." + extension;
+            if (contents.TryAdd(name, bytes)) iconBytes += bytes.LongLength;
+            if (iconBytes > MaximumTotalSize) throw Invalid();
+            return name;
+        }
+        foreach (var item in items.Items.Concat(items.RecycleBinItems)) item.Icon = StoreIcon(item.Icon);
+        if (!string.IsNullOrWhiteSpace(settings.AppIconPath))
+        {
+            string custom = Environment.ExpandEnvironmentVariables(settings.AppIconPath);
+            int index = 0;
+            if (!File.Exists(custom) && custom.LastIndexOf(',') is int comma && comma > 0 && int.TryParse(custom[(comma + 1)..], out index)) custom = custom[..comma];
+            using var icon = IconHelper.ExtractLargestIcon(custom, index);
+            if (icon != null)
+            {
+                using var output = new MemoryStream();
+                icon.Save(output);
+                byte[] bytes = output.ToArray();
+                settings.AppIconPath = "icons/" + Hash(bytes) + ".ico";
+                if (contents.TryAdd(settings.AppIconPath, bytes)) iconBytes += bytes.LongLength;
+                if (iconBytes > MaximumTotalSize) throw Invalid();
+            }
+            else { settings.AppIconPath = StoreIcon(Path.GetFullPath(custom)) ?? ""; }
+        }
+        contents.Add("settings.yaml", Encode(settings));
+        contents.Add("items.yaml", Encode(items));
+        if (contents.Count > 49999 || contents.Any(x => x.Value.Length == 0 || x.Value.LongLength > MaximumFileSize)
+            || contents.Sum(x => (long)x.Value.Length) > MaximumTotalSize) throw Invalid();
+        var manifest = new Manifest { Format = Format, Version = 1, ConfigVersion = ConfigService.CurrentConfigVersion,
+            AppVersion = version, ExportedAt = DateTimeOffset.UtcNow, MissingIcons = missing };
+        var snapshot = new ConfigurationArchive(contents, manifest, originalName);
+        snapshot.Validate();
+        return snapshot;
     }
 
     private static void CheckSections(ConfigurationSections sections)

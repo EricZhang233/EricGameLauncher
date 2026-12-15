@@ -68,7 +68,15 @@ public static class CliService
             var definition = Commands.FirstOrDefault(x => x.Name == command);
             if (definition == null) return UnknownCommand(command);
             var parsed = CliArguments.Parse(command, commandArgs, definition.Options);
+            if (MigrationService.CheckStartupStorage())
+            {
+                using var restarted = MigrationService.RestartCurrentProcess(rawArgs.Skip(1));
+                _jsonWritten = true;
+                await restarted.WaitForExitAsync();
+                return restarted.ExitCode;
+            }
             ConfigService.Initialize();
+            if (ConfigService.RequiresMigration) await MigrationService.RunMigrationAsync();
             Text.Load(ConfigService.Language);
             JumpListService.Initialize();
             ServerConfigManager.LoadReadIds();
@@ -1365,15 +1373,19 @@ public static class CliService
             }
             return 0;
         }
-        var archive = ConfigurationArchive.Read(path);
+        var legacy = opts.ContainsKey("import-legacy") ? LegacyProgramImport.Open(path) : null;
+        var archive = legacy?.Archive ?? ConfigurationArchive.Read(path);
         var sections = (opts.ContainsKey("settings") ? ConfigurationSections.Settings : 0)
             | (opts.ContainsKey("items") ? ConfigurationSections.Items : 0);
         if (sections == 0) sections = ConfigurationSections.Settings | ConfigurationSections.Items;
+        if (legacy != null) sections = legacy.Sections;
         var plan = ConfigurationArchive.Preview(sections);
         if (opts.ContainsKey("preview"))
         {
             if (_jsonMode) WriteJson(new { success = true, preview = true, path, information = archive.Information,
-                sections = sections.ToString(), hasConflicts = plan.HasConflicts, missingIcons = archive.MissingIcons });
+                sections = sections.ToString(), hasConflicts = plan.HasConflicts, missingIcons = archive.MissingIcons,
+                legacySource = legacy?.DataDirectory, recycleDirectory = legacy?.ProgramDirectory });
+            else if (legacy != null) WriteLine(string.Format(Text.T("ConfigArchive_LegacyPreview"), legacy.DataDirectory, legacy.ProgramDirectory));
             else WriteLine(string.Format(Text.Cli("MsgConfigPreview"), archive.Information.OriginalFileName,
                 archive.Information.RuleVersion, archive.Information.ConfigurationVersion, archive.Information.GeneratorVersion,
                 archive.Information.GeneratedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), plan.HasConflicts, archive.MissingIcons));
@@ -1382,11 +1394,13 @@ public static class CliService
         if (plan.HasConflicts && !opts.ContainsKey("replace") && !opts.ContainsKey("merge"))
             throw new InvalidOperationException(Text.Cli("ErrConfigPolicyRequired"));
         var mode = opts.ContainsKey("merge") ? ConfigurationImportMode.Merge : ConfigurationImportMode.Replace;
-        var result = archive.Import(sections, mode, plan);
+        var legacyResult = legacy?.Import(mode, plan);
+        var result = legacyResult?.Configuration ?? archive.Import(sections, mode, plan);
         bool settingsImported = (sections & ConfigurationSections.Settings) != 0;
         bool quickStartSynchronized = !settingsImported || QuickStartService.SetEnabled(ConfigService.QuickStart);
         if (_jsonMode) WriteJson(new { success = true, operation = "import", added = result.Added, skipped = result.Skipped,
-            missingIcons = archive.MissingIcons, quickStartSynchronized, restartRecommended = settingsImported });
+            missingIcons = archive.MissingIcons, quickStartSynchronized, restartRecommended = settingsImported,
+            sourceRecycled = legacyResult == null ? (bool?)null : legacyResult.CleanupWarning == null, cleanupWarning = legacyResult?.CleanupWarning });
         else
         {
             WriteLine((sections & ConfigurationSections.Items) != 0
@@ -1394,6 +1408,9 @@ public static class CliService
                 : Text.T("ConfigArchive_SettingsImported"), ConsoleColor.Green);
             if (archive.MissingIcons > 0) WriteLine(string.Format(Text.T("ConfigArchive_MissingIcons"), archive.MissingIcons), ConsoleColor.Yellow);
             if (settingsImported) WriteLine(Text.T("ConfigArchive_RestartNote"));
+            if (legacyResult != null)
+                WriteLine(legacyResult.CleanupWarning ?? Text.T("ConfigArchive_LegacyRecycled"),
+                    legacyResult.CleanupWarning == null ? ConsoleColor.Green : ConsoleColor.Yellow);
         }
         if (!quickStartSynchronized) WriteLine(Text.T("ConfigArchive_QuickStartFailed"), ConsoleColor.Yellow);
         return 0;
@@ -1428,7 +1445,7 @@ public static class CliService
         new("sort",           ["--list", "--id", "--move-up", "--move-down", "--swap-with", "--json"],
                                                                        "Help_CmdSortDesc",           "Help_Sort_Text"),
         new("settings",       ["--list", "--get", "--set", "--json"],  "Help_CmdSettingsDesc",       "Help_Settings_Text"),
-        new("config",         ["--export", "--import", "--path", "--settings", "--items", "--replace", "--merge", "--preview", "--json"],
+        new("config",         ["--export", "--import", "--import-legacy", "--path", "--settings", "--items", "--replace", "--merge", "--preview", "--recycle-source", "--json"],
                                                                        "Help_CmdConfigDesc",         "Help_Config_Text"),
         new("update",         ["--check", "--install", "--repair", "--history", "--channel", "--json"],      "Help_CmdUpdateDesc",         "Help_Update_Text"),
         new("announcements",  ["--list", "--read", "--json"],          "Help_CmdAnnouncementsDesc",  "Help_Announcements_Text"),

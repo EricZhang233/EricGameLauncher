@@ -3,7 +3,6 @@ using System.IO;
 
 using System.Runtime.Versioning;
 using YamlDotNet.Serialization;
-using YamlDotNet.Serialization.NamingConventions;
 
 namespace updater.cfgver
 {
@@ -11,7 +10,7 @@ namespace updater.cfgver
     {
         private static readonly object _logLock = new();
         private static readonly string _logFile = Path.Combine(
-            Path.GetTempPath(), "eric", "ericgamelauncher", "log",
+            StoragePaths.LatestCache, "log",
             $"updater.cfgver.{DateTime.Now:yyyyMMdd-HHmmss}.log");
 
         private static void Log(string message)
@@ -45,25 +44,27 @@ namespace updater.cfgver
                 inputPath = inputPath.Substring(1, inputPath.Length - 2);
             }
 
+            int targetVersion = args.Length >= 3 && args[1] == "--target-version" && int.TryParse(args[2], out int requested) ? requested : 1;
+            if (inputPath == "--startup-storage")
+            {
+                try
+                {
+                    var history = args.Length == 5 && args[3] == "--portable-root" && Path.IsPathFullyQualified(args[4])
+                        ? StoragePaths.PortableHistory(args[4])
+                        : args.Length == 3 ? StoragePaths.GlobalHistory : throw new ArgumentException("Invalid startup storage arguments.");
+                    return StartupStorageMigration.Migrate(history, StoragePaths.CacheHistory, targetVersion, Log)
+                        ? StoragePaths.RestartRequired : 0;
+                }
+                catch (Exception ex) { Log($"StartupStorageFailed {ex}"); return 11; }
+            }
             if (!File.Exists(inputPath))
             {
                 Log("InputMissing");
                 return 3;
             }
 
-            List<object>? rulesList = null;
-            try
-            {
-                var assembly = System.Reflection.Assembly.GetExecutingAssembly();
-                using var stream = assembly.GetManifestResourceStream("updater.cfgver.migration_rules.yaml");
-                if (stream != null)
-                {
-                    using var reader = new StreamReader(stream);
-                    string rulesYaml = reader.ReadToEnd();
-                    var deserializer = new DeserializerBuilder().Build();
-                    rulesList = deserializer.Deserialize<List<object>>(rulesYaml);
-                }
-            }
+            List<object>? rulesList;
+            try { rulesList = MigrationProfile.Loaded.ContentRules; }
             catch (Exception ex) { Log($"RulesLoadFailed info={ex}"); return 4; }
 
             if (rulesList == null) return 5;
@@ -85,7 +86,6 @@ namespace updater.cfgver
                 try { currentVersion = Convert.ToInt32(verObj); } catch { currentVersion = 1; }
             }
 
-            int targetVersion = args.Length >= 3 && args[1] == "--target-version" && int.TryParse(args[2], out int requested) ? requested : 1;
             int startVersion = currentVersion;
             bool migratedAny;
             try { migratedAny = MigrationRules.Apply(configRoot, rulesList, targetVersion); }
@@ -121,11 +121,5 @@ namespace updater.cfgver
             return 0;
         }
 
-        private static object DeepCopyYaml(object obj)
-        {
-            var serializer = new SerializerBuilder().Build();
-            var deserializer = new DeserializerBuilder().Build();
-            return deserializer.Deserialize<object>(serializer.Serialize(obj));
-        }
     }
 }

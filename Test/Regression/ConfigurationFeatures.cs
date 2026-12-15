@@ -149,7 +149,83 @@ internal static class ConfigurationFeatures
             check(ConfigurationArchive.Export(Path.Combine(root, "configuration-missing-icon.zip")) == 1, "missing icon files are reported while remaining configuration can still be exported");
             check(ConfigurationArchive.Read(Path.Combine(root, "configuration-missing-icon.zip")).MissingIcons == 1, "archives retain missing-icon information for import feedback");
             check(File.ReadAllBytes(backup).Length > 0 && Rejects(() => ConfigurationArchive.Export(Path.Combine(root, "wrong-extension.yaml"))), "configuration export requires a ZIP filename");
+            Use(Path.Combine(root, "legacy-destination"));
+            CheckLegacyProgramImport(check, root);
         }
         finally { Use(root); }
+    }
+
+    private static void CheckLegacyProgramImport(Action<bool, string> check, string root)
+    {
+        static bool Rejects(Action action)
+        {
+            try { action(); return false; }
+            catch (Exception ex) when (ex is IOException or InvalidDataException) { return true; }
+        }
+
+        string OldProgram(string name)
+        {
+            string directory = Directory.CreateDirectory(Path.Combine(root, name)).FullName;
+            File.Copy(Path.Combine(AppPaths.InstallDirectory, "EricGameLauncher.exe"), Path.Combine(directory, "EricGameLauncher.exe"));
+            return directory;
+        }
+
+        string old = OldProgram("legacy-program");
+        string data = Directory.CreateDirectory(Path.Combine(old, "Data")).FullName;
+        string global = Directory.CreateDirectory(Path.Combine(root, "legacy-global")).FullName;
+        string migrated = Path.Combine(root, "legacy-migrated");
+        string settings = Path.Combine(data, "settings.yaml");
+        File.WriteAllText(settings, "appTitle: Local legacy settings\n");
+        File.WriteAllText(Path.Combine(global, "config.yaml"), "version: 1\nsettings:\n  appTitle: Global legacy settings\n  language: ''\nitems: []\n");
+        var source = LegacyProgramImport.Open(old, global, migrated);
+        check(source.DataDirectory == data && source.Sections == ConfigurationSections.Settings, "legacy import prefers the portable Data folder and selects available sections");
+        bool recycleCalled = false;
+        File.WriteAllText(settings, "appTitle: Changed before import\n");
+        check(Rejects(() => source.Import(ConfigurationImportMode.Replace, ConfigurationArchive.Preview(source.Sections), _ => recycleCalled = true))
+            && !recycleCalled && Directory.Exists(old), "a changed legacy source is retained after a failed import");
+        source = LegacyProgramImport.Open(old, global, migrated);
+        var stalePlan = ConfigurationArchive.Preview(source.Sections);
+        ConfigService.AppTitle = "Changed destination";
+        ConfigService.SaveSettings();
+        check(Rejects(() => source.Import(ConfigurationImportMode.Replace, stalePlan, _ => recycleCalled = true))
+            && !recycleCalled && Directory.Exists(old), "a changed import destination prevents legacy cleanup");
+        var localResult = source.Import(ConfigurationImportMode.Replace, ConfigurationArchive.Preview(source.Sections), path =>
+        {
+            if (ConfigService.AppTitle != "Changed before import") throw new IOException("Cleanup preceded configuration reload.");
+            Directory.Move(path, Path.Combine(root, "recycled-legacy-fixture"));
+        });
+        check(localResult.CleanupWarning == null && !Directory.Exists(old), "legacy cleanup runs after the imported configuration is loaded");
+
+        string globalProgram = OldProgram("legacy-global-program");
+        var globalSource = LegacyProgramImport.Open(globalProgram, global, migrated);
+        check(globalSource.DataDirectory == global, "legacy import resolves historical system data when Data is absent");
+        var globalResult = globalSource.Import(ConfigurationImportMode.Replace, ConfigurationArchive.Preview(globalSource.Sections),
+            _ => throw new IOException("Fixture recycling failure"));
+        check(globalResult.CleanupWarning != null && ConfigService.AppTitle == "Global legacy settings"
+            && Directory.Exists(globalProgram) && File.Exists(Path.Combine(global, "config.yaml")),
+            "recycling failure preserves the committed import and both source directories");
+        Directory.Move(global, migrated);
+        File.WriteAllText(Path.Combine(migrated, ".egl-legacy-system-data"), global);
+        check(LegacyProgramImport.Open(globalProgram, global, migrated).DataDirectory == migrated,
+            "legacy import recognizes system data already migrated by the app");
+        Directory.CreateDirectory(Path.Combine(globalProgram, "Data"));
+        check(Rejects(() => LegacyProgramImport.Open(globalProgram, global, migrated)),
+            "an existing empty Data directory does not silently import shared system data");
+        File.WriteAllText(Path.Combine(globalProgram, "Uninstall.exe"), "installer marker");
+        check(Rejects(() => LegacyProgramImport.Open(globalProgram, global, migrated))
+            && Rejects(() => LegacyProgramImport.Open(AppPaths.InstallDirectory, global, migrated)),
+            "legacy import refuses installer-managed folders and the running copy");
+
+        string jsonProgram = OldProgram("legacy-json-program");
+        string jsonData = Directory.CreateDirectory(Path.Combine(jsonProgram, "Data")).FullName;
+        File.WriteAllText(Path.Combine(jsonData, "config.json"), """
+            {"Version":3,"settings":{"language":"","windowBounds":[10,20,900,700]},"items":[
+            {"Id":"json-item","Title":"JSON entry","MainAction":{"Path":"C:\\Games\\Old.exe"},
+            "AltAction":{"Enabled":true,"Path":"legacy-command","IsAdmin":true}}],"recycleBinItems":[]}
+            """);
+        var json = LegacyProgramImport.Open(jsonProgram, global, migrated);
+        json.Import(ConfigurationImportMode.Replace, ConfigurationArchive.Preview(json.Sections), _ => { });
+        check(ConfigService.GetWindowBounds().Width == 900 && ConfigService.LoadItems().Single().AlternativeLaunchCommand == "legacy-command",
+            "legacy JSON import preserves window bounds and alternate launch commands");
     }
 }

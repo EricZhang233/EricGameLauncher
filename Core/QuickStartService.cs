@@ -56,6 +56,16 @@ public static class QuickStartService
         return !string.IsNullOrEmpty(command);
     }
 
+    internal static void LoadInstalledPreference()
+    {
+        if (DebugPaths.IsDebug() || Installation.InstallRegistration.Find(AppPaths.InstallDirectory)?.HasManagedStartup != true) return;
+
+        string expected = BuildAutoStartCommand();
+        bool enabled = !string.IsNullOrEmpty(expected) &&
+            string.Equals(GetRegisteredCommand(), expected, StringComparison.OrdinalIgnoreCase);
+        if (ConfigService.QuickStart != enabled) ConfigService.QuickStart = enabled;
+    }
+
     public static bool Register()
     {
         using (LogService.StartOperation("QuickStart", "Register"))
@@ -172,7 +182,7 @@ public static class QuickStartService
                     return;
                 }
 
-                if (IsAutoStartRegistered())
+                if (IsAutoStartRegistered() && Installation.InstallRegistration.Find(AppPaths.InstallDirectory)?.HasManagedStartup != true)
                 {
                     Unregister();
                 }

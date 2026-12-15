@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="migration_rules.yaml" />
+    <EmbeddedResource Include="migration_rules.yaml" LogicalName="EricGameLauncher.MigrationRules.yaml" />
   </ItemGroup>
 
   <ItemGroup>

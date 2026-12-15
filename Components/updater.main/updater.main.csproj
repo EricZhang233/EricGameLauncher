@@ -12,6 +12,8 @@
     <Compile Include="..\..\Core\UpdatePackageIntegrity.cs" Link="UpdatePackageIntegrity.cs" />
     <Compile Include="..\..\Core\UpdateDownload.cs" Link="UpdateDownload.cs" />
     <Compile Include="..\..\Core\InstallRegistration.cs" Link="InstallRegistration.cs" />
+    <Compile Include="..\updater.cfgver\StoragePaths.cs" Link="StoragePaths.cs" />
+    <EmbeddedResource Include="..\updater.cfgver\migration_rules.yaml" LogicalName="EricGameLauncher.MigrationRules.yaml" />
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 </Project>

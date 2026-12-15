@@ -28,7 +28,9 @@ pwsh.exe -File .github/scripts/build-release.ps1 -Tag v1.2.4 -PackageDirectory C
 
 主程序与 CLI 在 ResolvePackageAssets 之后、依赖清单生成与文件复制之前，统一排除当前没有引用的 17 个 Windows App SDK 托管投影及 UniversalBGTask 原生宿主。排除清单集中在 Directory.Build.targets，编译引用和运行时资产同步处理，不使用构建后删 DLL，也不改写第三方程序集。当前发行目录保留 19 个 DLL；Windows SDK、WinUI、InteractiveExperiences、MRT Core 投影、Bootstrap 引导库及 WebView2 的托管/原生组件仍必需。快速启动使用本程序的 Run 启动项和 -service 常驻进程、互斥量及命名管道，不使用 Windows App SDK 的 BackgroundTask 宿主。新增相关 SDK 功能时需重新审查排除清单。
 
-默认 `ico.ico` 只作为源码中的编译输入，写入 EXE 原生图标及程序集资源，不复制到输出目录。窗口图标从内嵌资源生成独立 HICON；启动界面、标题栏及内置图标图片在内存中转换和加载，不查询安装目录中的同名 ICO，也不生成默认 ICO/PNG 缓存。用户显式配置的自定义图标仍按其设置加载。
+默认图标 `installer/ico.ico` 供主程序和安装器共用，写入 EXE 原生图标及程序集资源，不复制到输出目录。窗口图标从内嵌资源生成独立 HICON；启动界面、标题栏及内置图标图片在内存中转换和加载，不查询安装目录中的同名 ICO，也不生成默认 ICO/PNG 缓存。用户显式配置的自定义图标仍按其设置加载。
+
+`Components/updater.cfgver/migration_rules.yaml` 的 `storagePaths` 分别记录 `globalConfig`、`cache` 和 `portableConfig`，各自从旧到新排列。便携配置相对于程序目录，缓存位于系统临时目录。新增位置时追加到对应列表末尾，保留所有旧条目。`contentRules` 用于配置内容变换，目前为空。
 
 `Directory.Build.props` 统一派生版本属性，`Directory.Build.targets` 供主程序与 CLI 共用 SDK 资产筛选及 Release 启动配置内嵌目标，其余构建、资源输出和公共清理目标集中在 `EricGameLauncher.csproj`，不另设 Build 目录。`.github/scripts/ReleaseTools.psm1` 提供统一的目录/ZIP 发布检查，供本地构建、正式发布及测试共用；检查必要的程序集，拒绝外部 JSON/PRI、私有配置、缓存、日志及散装 XBF/XAML。公共清理目标供 clean、Release 收尾和测试失败收尾共用。
 

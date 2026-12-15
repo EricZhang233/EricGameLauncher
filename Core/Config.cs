@@ -105,7 +105,7 @@ public static class ServerConfigManager
     private static readonly HttpClient client = new HttpClient();
     public static ServerConfigInfo? CurrentConfig { get; private set; }
     public static event Action? AnnouncementsUpdated;
-    private static readonly string ReadIdsFileName = "announcements.read";
+    private const string ReadIdsFileName = updater.cfgver.StoragePaths.AnnouncementsFileName;
     private static HashSet<string> _readIds = new(StringComparer.OrdinalIgnoreCase);
     public static string ReadIdsPath => Path.Combine(ConfigService.SystemCachePath, ReadIdsFileName);
 
@@ -252,7 +252,6 @@ public static class ServerConfigManager
 
 public static partial class ConfigService
 {
-    private const string AppFolderName = "EricGameLauncher";
     private const string SettingsFileName = "settings.yaml";
     private const string ItemsFileName = "items.yaml";
     private const string IconFolderName = "ico";
@@ -263,11 +262,11 @@ public static partial class ConfigService
     private static bool _blockSaving = false;
     private static readonly byte[] TokenEntropy = Encoding.UTF8.GetBytes("EricGameLauncher.GitHubToken.v1");
 
-    private static string SystemBasePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "eric", AppFolderName);
-    private static string PortableBasePath => Path.Combine(AppPaths.InstallDirectory, "Data");
+    internal static string SystemBasePath => updater.cfgver.StoragePaths.LatestGlobal;
+    private static string PortableBasePath => updater.cfgver.StoragePaths.PortableHistory(AppPaths.InstallDirectory)[^1];
 
     private static string? _overrideSystemCachePath;
-    public static string SystemCachePath => _overrideSystemCachePath ?? Path.Combine(Path.GetTempPath(), "eric", "ericgamelauncher");
+    public static string SystemCachePath => _overrideSystemCachePath ?? updater.cfgver.StoragePaths.LatestCache;
 
     private static bool _debugModeApplied = false;
     private static bool _initialized = false;
@@ -319,32 +318,35 @@ public static partial class ConfigService
             return;
         }
 
-        string portableSettingsPath = Path.Combine(PortableBasePath, SettingsFileName);
-        string portableItemsPath = Path.Combine(PortableBasePath, ItemsFileName);
-        string systemSettingsPath = Path.Combine(SystemBasePath, SettingsFileName);
-        string systemItemsPath = Path.Combine(SystemBasePath, ItemsFileName);
-
-        _storageModeLocked = StoragePolicy.RequiresSystemMode(AppPaths.InstallDirectory);
+        CurrentDataPath = StartupDataPath(out _storageModeLocked);
         if (_storageModeLocked) LogService.Write("Config", $"Storage mode locked to System installDir={AppPaths.InstallDirectory}");
-        string mode = !_storageModeLocked && File.Exists(StorageMigration.ModeFile) ? File.ReadAllText(StorageMigration.ModeFile).Trim() : "";
-        if (_storageModeLocked || mode == "system") CurrentDataPath = SystemBasePath;
-        else if (mode == "portable") CurrentDataPath = PortableBasePath;
-        else if (File.Exists(portableSettingsPath) || File.Exists(portableItemsPath))
-            CurrentDataPath = PortableBasePath;
-        else if (File.Exists(systemSettingsPath) || File.Exists(systemItemsPath))
-            CurrentDataPath = SystemBasePath;
-        else
-            CurrentDataPath = SystemBasePath;
 
         if (!Directory.Exists(CurrentDataPath)) Directory.CreateDirectory(CurrentDataPath);
         if (!Directory.Exists(FixedCachePath)) Directory.CreateDirectory(FixedCachePath);
 
         LoadConfigData();
+        QuickStartService.LoadInstalledPreference();
         Text.Load(Language);
         IconCacheMaintenance.Sweep();
         NormalizeSettingsFile();
         LogService.Write("Config", $"Initialize End path={CurrentDataPath} mode={(CurrentDataPath == SystemBasePath ? "System" : "Portable")} duration={sw.ElapsedMilliseconds}ms");
     }
+
+    private static string StartupDataPath(out bool locked)
+    {
+        locked = StoragePolicy.RequiresSystemMode(AppPaths.InstallDirectory);
+        if (locked) return SystemBasePath;
+        string mode = File.Exists(StorageMigration.ModeFile) ? File.ReadAllText(StorageMigration.ModeFile).Trim() : "";
+        if (mode == "system") return SystemBasePath;
+        var portable = updater.cfgver.StoragePaths.PortableHistory(AppPaths.InstallDirectory);
+        return mode == "portable" || portable.Any(updater.cfgver.StorageDocuments.HasSplitFiles)
+            ? portable[^1] : SystemBasePath;
+    }
+
+    internal static string? PortableMigrationRoot => _debugModeApplied || StartupDataPath(out _) == SystemBasePath
+        ? null : AppPaths.InstallDirectory;
+
+    internal static bool IsDebugStorage => _debugModeApplied;
 
     public static void Reload()
     {
@@ -356,6 +358,7 @@ public static partial class ConfigService
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         LoadConfigData();
+        QuickStartService.LoadInstalledPreference();
         Text.Load(Language);
         LogService.Write("Config", $"Reload End path={CurrentDataPath} duration={sw.ElapsedMilliseconds}ms");
     }

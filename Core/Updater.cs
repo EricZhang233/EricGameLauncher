@@ -77,9 +77,10 @@ public class UpdateService
     public static Asset? SelectUpdateAsset(ReleaseInfo release)
     {
         string version = release.tag_name.TrimStart('v');
-        return release.assets?.FirstOrDefault(a => a.name.Equals($"EricGameLauncher_Setup_{version}.exe", StringComparison.OrdinalIgnoreCase))
-            ?? (Installation.InstallRegistration.Find(AppPaths.InstallDirectory) == null
-                ? release.assets?.FirstOrDefault(a => a.name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) : null);
+        if (Installation.InstallRegistration.Find(AppPaths.InstallDirectory) != null)
+            return release.assets?.FirstOrDefault(a => a.name.Equals($"EricGameLauncher_Setup_{version}.exe", StringComparison.OrdinalIgnoreCase));
+        return release.assets?.FirstOrDefault(a => a.name.Equals($"EricGameLauncher_{version}.zip", StringComparison.OrdinalIgnoreCase))
+            ?? release.assets?.FirstOrDefault(a => a.name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
     }
 
     private static async Task<List<ReleaseInfo>?> FetchReleasesWithFallbackAsync()

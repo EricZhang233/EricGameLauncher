@@ -36,35 +36,32 @@ function Package([string]$Name, [string[]]$Entries) {
     return $path
 }
 try {
-    & "$repo/.github/scripts/build-native-setup.ps1" -Version $metadata.ExtractedVersion -BuildTests
-    $native = Join-Path $repo 'Components/setup/bin/native'
-    $stub = Join-Path $native 'EricGameLauncher.Setup.exe'
-    $uninstall = Join-Path $native 'EricGameLauncher.Uninstall.exe'
-    foreach ($file in @($stub, $uninstall)) {
-        $managed = $true
-        try { [Reflection.AssemblyName]::GetAssemblyName($file) | Out-Null } catch [BadImageFormatException] { $managed = $false }
-        Check (-not $managed) "native PE has no managed assembly: $([IO.Path]::GetFileName($file))"
-        Check ([Diagnostics.FileVersionInfo]::GetVersionInfo($file).FileVersion -eq $metadata.AssemblyVersion) 'native version comes from Version.cs'
-        Check ([Diagnostics.FileVersionInfo]::GetVersionInfo($file).ProductName -ceq 'EricGameLauncher') 'native product name has no inserted spaces'
-    }
-    Check ((Get-Item -LiteralPath $uninstall).Length -lt 1MB) 'native uninstaller is below one MiB'
-    Invoke-Process $uninstall @('--quiet') 1
-    Check $true 'silent native uninstall rejects a missing data choice before touching registration or files'
-    Invoke-Process $uninstall @('--help', '--keep-data')
-    Invoke-Process $uninstall @('--help', '--remove-data')
+    Import-Module "$repo/installer/Configuration.psm1" -Force
+    $profile = Read-InstallerConfig "$repo/installer/installer.yaml"
+    Check ($profile.EngineVersion -ceq '1.0.0') 'installer sources report the pinned ESI release'
+    Check ($profile.Icon -eq (Join-Path $repo 'installer/ico.ico')) 'ESI resolves the shared EGL icon'
+    Check ($profile.Settings.postInstallMode -ceq 'disabled' -and
+        -not $profile.Settings.postInstallExecutable) 'Setup leaves storage migration to application startup'
+
     $required = @('EricGameLauncher.exe', 'EricGameLauncher.dll', 'EricGameLauncher.Cli.exe', 'EricGameLauncher.Cli.dll')
-    $first = Package 'first' ($required + 'obsolete.dll')
-    $second = Package 'second' ($required + 'feature/new.dll')
-    $unsafe = Package 'unsafe' ($required + '../escape.txt')
-    $sfx = Join-Path $root 'setup.exe'
-    & "$repo/.github/scripts/package-installer.ps1" -PackagePath $first -InstallerStub $stub -DestinationPath $sfx
-    $archive = [IO.Compression.ZipFile]::OpenRead($sfx)
-    try { Check ($archive.Entries.Count -eq 5 -and -not ($archive.Entries.FullName -match 'Uninstall|Setup|\.install\.cmd')) 'EXE exposes only application files through standard ZIP APIs' } finally { $archive.Dispose() }
-    Invoke-Process $sfx @('--help')
+    $package = Package 'payload' ($required + 'feature/new.dll')
+    $setup = Join-Path $root $metadata.ReleaseInstallerFileName
+    $null = & "$repo/installer/build-setup.ps1" -Config "$repo/installer/installer.yaml" -PayloadPath $package -DestinationPath $setup -VerifyRecovery
+
+    $managed = $true
+    try { [Reflection.AssemblyName]::GetAssemblyName($setup) | Out-Null } catch [BadImageFormatException] { $managed = $false }
+    Check (-not $managed) 'Setup is a native Windows executable'
+    Assert-EglReleaseInstaller -InstallerPath $setup -Version $metadata.ExtractedVersion
+    Check $true 'release verification can extract the ESI payload and validate its contents'
+
+    Invoke-Process $setup @('--help')
     $destination = Join-Path $root 'native-extract'
-    Invoke-Process $sfx @('--quiet', '--extract', '--directory', $destination)
+    $digest = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
+    Invoke-Process $setup @('--quiet', '--extract', '--directory', $destination, '--sha256', ('0' * 64)) 2
+    Check (-not (Test-Path -LiteralPath $destination)) 'incorrect digest prevents extraction'
+    Invoke-Process $setup @('--quiet', '--extract', '--directory', $destination, '--sha256', $digest)
     $destination = Join-Path $destination 'EricGameLauncher'
-    Check ((Get-ChildItem -LiteralPath $destination -Recurse -File).Count -eq 5 -and -not (Test-Path -LiteralPath (Join-Path $destination 'Uninstall.exe'))) 'native EXE extraction leaves no installer or temporary files'
-    Invoke-Process (Join-Path $native 'EricGameLauncher.InstallationTests.exe') @($root, $sfx, $second, $unsafe)
+    Check ((Get-ChildItem -LiteralPath $destination -Recurse -File -Force).Count -eq 5 -and -not (Test-Path -LiteralPath (Join-Path $destination 'Uninstall.exe'))) 'extract mode deploys only application files'
+    Check ((Get-Content -LiteralPath (Join-Path $destination 'feature/new.dll') -Raw) -ceq 'fixture payload feature/new.dll') 'extraction preserves nested file contents'
     Write-Output "$checks checks passed."
 } finally { Remove-EglTestDirectory $root }

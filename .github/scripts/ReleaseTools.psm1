@@ -45,4 +45,35 @@ function Assert-EglReleasePackage {
     }
 }
 
-Export-ModuleMember -Function Get-EglBuildMetadata, Assert-EglReleasePackage
+function Assert-EglReleaseInstaller {
+    param(
+        [Parameter(Mandatory)][string]$InstallerPath,
+        [Parameter(Mandatory)][string]$Version
+    )
+    $installer = [IO.Path]::GetFullPath($InstallerPath)
+    $metadata = [Diagnostics.FileVersionInfo]::GetVersionInfo($installer)
+    if ($metadata.ProductName -cne 'EricGameLauncher' -or $metadata.ProductVersion -cne $Version) {
+        throw "Unexpected installer metadata in $installer."
+    }
+    $workspace = [IO.Directory]::CreateTempSubdirectory('EGL.ReleaseInstaller.')
+    try {
+        $start = [Diagnostics.ProcessStartInfo]::new($installer)
+        $start.UseShellExecute = $false
+        $start.CreateNoWindow = $true
+        foreach ($value in @('--quiet', '--extract', '--directory', $workspace.FullName)) {
+            $start.ArgumentList.Add($value)
+        }
+        $process = [Diagnostics.Process]::Start($start)
+        try {
+            if (-not $process.WaitForExit(120000)) {
+                $process.Kill($true)
+                $process.WaitForExit()
+                throw 'Installer extraction timed out.'
+            }
+            if ($process.ExitCode -ne 0) { throw "Installer extraction failed: $($process.ExitCode)." }
+        } finally { $process.Dispose() }
+        Assert-EglReleasePackage -DirectoryPath (Join-Path $workspace.FullName $metadata.ProductName)
+    } finally { $workspace.Delete($true) }
+}
+
+Export-ModuleMember -Function Get-EglBuildMetadata, Assert-EglReleasePackage, Assert-EglReleaseInstaller

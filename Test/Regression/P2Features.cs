@@ -67,6 +67,8 @@ internal static class P2Features
             }
             File.WriteAllText(itemsPath, originalItems);
             ConfigService.Reload();
+            var retiredMigration = await cli(["storage", "--migrate", "--json"]);
+            check(retiredMigration.Code != 0 && File.ReadAllText(itemsPath) == originalItems, "P2 the retired standalone migration command leaves data alone");
 
             ConfigService.SaveGitHubToken("ghp_P2_INITIAL_FIXTURE");
             foreach (string token in new[] { "ghp_P2_CHANGED_FIXTURE", "" })

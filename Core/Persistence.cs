@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
@@ -39,8 +38,7 @@ internal static class ConfigPersistence
 
     internal static IDisposable Enter(string path, TimeSpan? timeout = null)
     {
-        string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant())));
-        var mutex = new Mutex(false, "Local\\EricGameLauncher.Data." + key);
+        var mutex = updater.cfgver.StoragePaths.DataMutex(path);
         try
         {
             try { if (!mutex.WaitOne(timeout ?? TimeSpan.FromSeconds(20))) throw new TimeoutException(Text.T("DataFile_Busy")); }

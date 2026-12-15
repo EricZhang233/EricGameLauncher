@@ -31,6 +31,10 @@ internal static class UiFeatures
             var menu = (MenuFlyoutSubItem)view.FindName("MenuSystemIntegrationItem");
             update.Invoke(view, null);
             check(!AppInstallService.IsInstalled && menu.Visibility == Visibility.Visible && !AppInstallService.TryStartUninstaller(), "portable application displays shortcut management without launching an uninstaller");
+            var setup = new UpdateService.Asset { name = "EricGameLauncher_Setup_4.0.0.exe" };
+            var zip = new UpdateService.Asset { name = "EricGameLauncher_4.0.0.zip" };
+            var release = new UpdateService.ReleaseInfo { tag_name = "v4.0.0", assets = [setup, zip] };
+            check(UpdateService.SelectUpdateAsset(release) == zip, "portable updates select the ZIP even when Setup is available");
             using var record = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Installation.InstallRegistration.RegistryPath);
             record.SetValue("InstallLocation", root);
             record.SetValue("InstallId", Guid.NewGuid().ToString("N"));
@@ -39,6 +43,9 @@ internal static class UiFeatures
             copied.Add(uninstaller);
             update.Invoke(view, null);
             check(AppInstallService.IsInstalled && menu.Visibility == Visibility.Collapsed, "registered installation hides the actual shortcut menu");
+            check(UpdateService.SelectUpdateAsset(release) == setup, "installed updates select the ESI Setup");
+            release.assets = [zip];
+            check(UpdateService.SelectUpdateAsset(release) == null, "installed updates require a Setup asset");
             check(StoragePolicy.RequiresSystemMode(root), "a writable registered installation still requires system storage");
             var debugMode = typeof(ConfigService).GetField("_debugModeApplied", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
             object? debugBefore = debugMode.GetValue(null);
@@ -179,13 +186,15 @@ internal static class UiFeatures
                     && dataActions.Children.Contains((Button)storageSettings.FindName("BtnOpenCacheFolder")), "one configuration transfer button shares the existing data action row");
                 var transfer = storageSettings.CreateConfigurationDialog(view.XamlRoot);
                 var transferActions = (Grid)((StackPanel)((ScrollViewer)transfer.Dialog.Content).Content).Children[0];
-                Check(transferActions.Children.Count == 2 && transferActions.Children.Contains(transfer.Import)
-                    && transferActions.Children.Contains(transfer.Export) && transfer.Dialog.PrimaryButtonText == "", "one modal contains import and export actions before an archive is selected");
+                Check(transferActions.Children.Count == 3 && transferActions.Children.Contains(transfer.Import)
+                    && transferActions.Children.Contains(transfer.LegacyImport) && transferActions.Children.Contains(transfer.Export)
+                    && transfer.Dialog.PrimaryButtonText == "", "one modal offers ZIP import, legacy program import and export");
                 var transferOpened = new TaskCompletionSource();
                 transfer.Dialog.Opened += (_, _) => transferOpened.TrySetResult();
                 var transferOperation = transfer.Dialog.ShowAsync();
                 await transferOpened.Task.WaitAsync(TimeSpan.FromSeconds(5));
-                Check(transfer.Import.XamlRoot == view.XamlRoot && transfer.Export.XamlRoot == view.XamlRoot, "configuration transfer opens as a modal in the current window");
+                Check(transfer.Import.XamlRoot == view.XamlRoot && transfer.LegacyImport.XamlRoot == view.XamlRoot
+                    && transfer.Export.XamlRoot == view.XamlRoot, "configuration transfer opens as a modal in the current window");
                 var conflictPanel = (StackPanel)((StackPanel)((ScrollViewer)transfer.Dialog.Content).Content).Children[4];
                 var choices = (StackPanel)conflictPanel.Children[1];
                 var explanation = (TextBlock)conflictPanel.Children[2];

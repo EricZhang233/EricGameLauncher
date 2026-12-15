@@ -16,7 +16,7 @@ Assert-EglReleasePackage -PackagePath $packagePath
 $installerName = $metadata.ReleaseInstallerFileName
 $installerPath = Join-Path $packageRoot $installerName
 if (-not (Test-Path -LiteralPath $installerPath -PathType Leaf)) { throw "Build did not create $installerName." }
-Assert-EglReleasePackage -PackagePath $installerPath
+Assert-EglReleaseInstaller -InstallerPath $installerPath -Version $version
 $digest = (Get-FileHash -LiteralPath $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
 Write-Output "Built $packageName SHA256=$digest"
 Write-Output "Built $installerName SHA256=$((Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash.ToLowerInvariant())"

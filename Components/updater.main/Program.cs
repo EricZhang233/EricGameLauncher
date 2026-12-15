@@ -25,7 +25,7 @@ namespace updater.main
     {
         private static readonly object _logLock = new();
         private static readonly string _logFile = Path.Combine(
-            Path.GetTempPath(), "eric", "ericgamelauncher", "log",
+            updater.cfgver.StoragePaths.LatestCache, "log",
             $"updater.main.{DateTime.Now:yyyyMMdd-HHmmss}.log");
 
         private static void Log(string message)
@@ -100,7 +100,7 @@ namespace updater.main
             Log($"Args installDir={installDir}");
             Log($"Args downloadUrl={downloadUrl}");
             Log($"InstallDir exists={Directory.Exists(installDir)}");
-            string cacheDir = Path.Combine(Path.GetTempPath(), "eric", "ericgamelauncher");
+            string cacheDir = updater.cfgver.StoragePaths.LatestCache;
             if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
             string tempZip = Path.Combine(cacheDir, $"update_{Guid.NewGuid():N}.exe");
             string restartSignal = GetArgValue(args, "--restart-signal");
@@ -292,9 +292,6 @@ namespace updater.main
                 if (InstallRegistration.Find(installDir, ownerSid) != null)
                 {
                     if (verifiedPackage.ReadByte() != 'M' || verifiedPackage.ReadByte() != 'Z') throw new InvalidDataException("UPDATE_INSTALLER_REQUIRED");
-                    verifiedPackage.Position = 0;
-                    using (var archive = new ZipArchive(verifiedPackage, ZipArchiveMode.Read, leaveOpen: true))
-                        if (!archive.Entries.Any(e => e.FullName == "EricGameLauncher.exe")) throw new InvalidDataException("UPDATE_INVALID_INSTALLER");
                     var setup = new ProcessStartInfo(tempZip) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = cacheDir };
                     foreach (string value in new[] { "--quiet", "--update", "--directory", Path.GetFullPath(installDir), "--owner-sid", ownerSid }) setup.ArgumentList.Add(value);
                     Log("Applying verified installer silently");

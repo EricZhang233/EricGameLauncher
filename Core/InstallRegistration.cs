@@ -4,7 +4,10 @@ using System.Runtime.Versioning;
 
 namespace EricGameLauncher.Installation;
 
-public sealed record InstallRecord(string Directory, string Id, string OwnerSid, string DesktopShortcut, string StartMenuShortcut);
+public sealed record InstallRecord(string Directory, string Id, string OwnerSid, string DesktopShortcut, string StartMenuShortcut)
+{
+    public bool HasManagedStartup { get; init; }
+}
 
 [SupportedOSPlatform("windows")]
 public static class InstallRegistration
@@ -26,7 +29,10 @@ public static class InstallRegistration
         string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         if (!root.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(registered)), StringComparison.OrdinalIgnoreCase)
             || !File.Exists(Path.Combine(root, UninstallerName)) || !File.Exists(Path.Combine(root, ProductName + ".exe"))) return null;
-        return new InstallRecord(root, id, ownerSid ?? CurrentUserSid, key.GetValue("DesktopShortcut") as string ?? "", key.GetValue("StartMenuShortcut") as string ?? "");
+        return new InstallRecord(root, id, ownerSid ?? CurrentUserSid, key.GetValue("DesktopShortcut") as string ?? "", key.GetValue("StartMenuShortcut") as string ?? "")
+        {
+            HasManagedStartup = key.GetValue("StartupScope") as string == "user"
+        };
     }
 
     public static string? RegisteredDirectory(string? ownerSid = null)
