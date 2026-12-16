@@ -267,6 +267,7 @@ public static partial class ConfigService
 
     private static string? _overrideSystemCachePath;
     public static string SystemCachePath => _overrideSystemCachePath ?? updater.cfgver.StoragePaths.LatestCache;
+    internal static string LogFailurePath => Path.Combine(updater.cfgver.StoragePaths.LatestCache, "log-error.txt");
 
     private static bool _debugModeApplied = false;
     private static bool _initialized = false;

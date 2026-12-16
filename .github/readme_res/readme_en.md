@@ -378,5 +378,5 @@ If you find this project helpful, please give it a heart-felt ⭐️ **Star**!
 
 ---
 <div align="center">
-  Made with ❤️ by EricZhang233
+  Developed by EricSoft
 </div>

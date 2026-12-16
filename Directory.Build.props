@@ -1,6 +1,8 @@
 <Project>
   <PropertyGroup>
     <EglRepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)'))</EglRepositoryRoot>
+    <Company>EricSoft</Company>
+    <Authors>EricSoft</Authors>
     <VersionFileContent>$([System.IO.File]::ReadAllText('$(EglRepositoryRoot)Version.cs'))</VersionFileContent>
     <ExtractedVersion>$([System.Text.RegularExpressions.Regex]::Match($(VersionFileContent), `Version\s*=\s*"([^"]+)"`).Groups[1].Value)</ExtractedVersion>
     <Version>$(ExtractedVersion)</Version>

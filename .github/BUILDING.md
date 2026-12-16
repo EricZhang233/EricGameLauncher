@@ -1,6 +1,6 @@
 # 自动构建与发布
 
-发布标签以小写 `v` 开头的 Release 时，`post_release.yml` 首先将正文设为“正在构建，稍后将在此显示更新日志和软件包”，再调用 `build_release.yml`，在 Windows 2025 上检出该标签并直接构建 `EricGameLauncher.csproj`。附件上传成功后，最后从对应标签的 `.releasenote.md` 写入正式正文。GitHub 不运行测试套件；普通提交、PR、仅推送标签和非 `v` 标签的 Release 均不自动发布附件。
+发布匹配项目版本的小写 `v` 标签后，`post_release.yml` 先显示构建提示，再调用 `build_release.yml`，在 Windows 2025 上检出标签并构建 `EricGameLauncher.csproj`。GitHub 不运行测试套件。普通提交、PR、仅推送标签和非版本标签的 Release 均不会自动发布附件。
 
 等待提示、构建、附件上传或正式正文更新任一阶段失败时，流程将本次触发的 Release 转回草稿，保留当前说明、附件、Git 标签和 Actions 运行记录。通过 Release ID、标签名和发布时间核对，避免旧失败任务影响后来重新发布的版本；已删除的 Release 不会重建。修复后可重新发布该草稿。转换失败会明确报错。手动构建不改变已有 Release 状态。
 
@@ -10,7 +10,9 @@
 
 本地测试需要匹配的 Windows App Runtime；必要时手动使用 `Test/Scripts/prepare-runtime.ps1` 安装官方签名运行时。运行时不进入发布 ZIP。
 
-CI 将兼容 ZIP 与 Setup EXE 直接生成到同一个运行器临时目录，分别检查包内必要文件和私有数据后存为当前运行的同一个 Artifact。附件工作流只取这次构建的 Artifact，上传其中的原始 ZIP 与 EXE 到对应 Release；两个附件均上传成功后才写入同一标签的 `.releasenote.md`。不读取仓库中的 `Releasepack/`，也不再删除或提交主分支上的文件。
+CI 将兼容 ZIP 与 Setup EXE 生成在同一个运行器临时目录。校验后，同次运行的 Artifact 会上传到对应 Release。两个附件均上传成功后，工作流将标签中 `.releasenote.md` 的第一行写入 Release 标题，从第二行开始写入正文。
+
+自动转正要求预发布已满 48 小时，该标签发布流程成功，附件齐全，标题和正文均无 `[no-release]`，且没有开放的 `block-release` Issue。
 
 需要单独测试构建时，在 Actions 中手动运行 `EricGameLauncher-BuildRelease`，输入一个已存在的 `v` 标签；该入口只生成保留 7 天的 Artifact，不上传 Release 附件。
 

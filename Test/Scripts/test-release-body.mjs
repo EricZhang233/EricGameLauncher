@@ -19,11 +19,11 @@ function script(job) {
 const prepare = script('prepare_release');
 const finalize = script('publish_notes');
 const upload = script('upload_asset');
-const pending = '正在构建，稍后将在此显示更新日志和软件包';
-const notes = '# Tagged release notes\n\nVerified package is ready.\n';
+const pending = '正在构建，稍后将在此显示更新日志和软件包\n\n[build-in-progress]';
+const notes = '\uFEFFTagged release title\r\n\r\nVerified package is ready.\r\n';
 let checks = 0;
 async function check(name, execute, options = {}) {
-  const release = {id: 17, tag_name: 'v1.2.5', published_at: '2026-10-20T12:00:00Z'};
+  const release = {id: 17, tag_name: 'v1.2.5', published_at: '2026-10-20T12:00:00Z', ...options.release};
   const updates = [];
   let error;
   const github = {rest: {repos: {
@@ -34,7 +34,9 @@ async function check(name, execute, options = {}) {
     },
     updateRelease: async args => {
       if (options.denied) throw Object.assign(new Error('permission denied'), {status: 403});
-      assert.deepEqual(args, {owner: 'fixture', repo: 'fixture', release_id: 17, body: options.body});
+      const expected = {owner: 'fixture', repo: 'fixture', release_id: 17, body: options.body};
+      if (options.title !== undefined) expected.name = options.title;
+      assert.deepEqual(args, expected);
       updates.push(args);
     },
   }}};
@@ -54,7 +56,15 @@ async function check(name, execute, options = {}) {
   console.log('PASS ' + name);
 }
 await check('preparation replaces only the body with the exact requested message', prepare, {body: pending});
-await check('finalization writes the complete tagged notes with original newlines', finalize, {body: notes});
+await check('preparation carries forward a manually set hold', prepare, {current: {body: '[NO-RELEASE]'}, body: pending + '\n\n[no-release]'});
+await check('preparation refuses an uppercase version prefix', prepare, {release: {tag_name: 'V1.2.5'}, error: true});
+await check('preparation refuses a non-version tag even when it starts with v', prepare, {release: {tag_name: 'vpreview'}, error: true});
+await check('finalization writes the first line as title and preserves the remaining newlines', finalize,
+  {title: 'Tagged release title', body: '\r\nVerified package is ready.\r\n'});
+await check('finalization accepts body text immediately after the title', finalize,
+  {notes: 'Another title\nBody\n', title: 'Another title', body: 'Body\n'});
+await check('finalization retains a no-release marker from a live release title', finalize,
+  {current: {name: 'Placeholder [NO-RELEASE]'}, title: 'Tagged release title', body: '\r\nVerified package is ready.\n\n[no-release]\n'});
 for (const [name, execute] of [['preparation', prepare], ['finalization', finalize]]) {
   await check(`${name} protects a republished release`, execute, {current: {published_at: '2026-10-20T13:00:00Z'}, error: true});
   await check(`${name} protects a different tag`, execute, {current: {tag_name: 'v9.9.9'}, error: true});
@@ -62,7 +72,9 @@ for (const [name, execute] of [['preparation', prepare], ['finalization', finali
   await check(`${name} does not recreate a deleted release`, execute, {missingRelease: true, error: true});
   await check(`${name} propagates update permission errors`, execute, {denied: true, error: true});
 }
-await check('empty final notes are rejected before modifying the body', finalize, {notes: ' \r\n ', error: true});
+await check('empty final notes are rejected before modifying the release', finalize, {notes: ' \r\n ', error: true});
+await check('release notes without a physical first-line title are rejected', finalize, {notes: '\nBody only\n', error: true});
+await check('release notes with only a title are rejected', finalize, {notes: 'Title only', error: true});
 process.env.PACKAGE_PATH = '/fixture/package.zip';
 process.env.INSTALLER_PATH = '/fixture/setup.exe';
 for (const state of ['normal', 'missing', 'replaced', 'draft', 'republished', 'deleted-during-upload']) {

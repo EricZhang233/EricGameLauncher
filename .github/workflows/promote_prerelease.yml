@@ -18,66 +18,51 @@ jobs:
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         with:
           script: |
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const now = new Date();
-            
-            const { data: releases } = await github.rest.repos.listReleases({ owner, repo, per_page: 20 });
-            
-            if (!releases.length) {
-              console.log("No releases found.");
+            const {owner, repo} = context.repo;
+            const {data: releases} = await github.rest.repos.listReleases({owner, repo, per_page: 100});
+            const isVersion = tag => /^v\d+(?:\.\d+){2,3}$/.test(tag);
+            const isHeld = release => /\[(?:no-release|build-in-progress)\]/i.test(release.name ?? '') ||
+              /\[(?:no-release|build-in-progress)\]/i.test(release.body ?? '');
+            const latest = releases.filter(release => !release.draft && release.published_at && isVersion(release.tag_name))
+              .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at) || b.id - a.id)[0];
+            if (!latest?.prerelease || isHeld(latest)) return;
+
+            const publishedAt = Date.parse(latest.published_at);
+            const hoursSincePublish = (Date.now() - publishedAt) / (1000 * 60 * 60);
+            if (!Number.isFinite(hoursSincePublish) || hoursSincePublish < 48) return;
+
+            const version = latest.tag_name.slice(1);
+            const [major, minor] = version.split('.').map(Number);
+            const expectedAssets = ['EricGameLauncher_' + version + '.zip'];
+            if (major > 1 || (major === 1 && minor >= 4)) expectedAssets.push('EricGameLauncher_Setup_' + version + '.exe');
+            const hasAssets = release => expectedAssets.every(name => (release.assets ?? []).some(asset => asset.name === name && asset.size > 0));
+            if (!hasAssets(latest)) {
+              console.log('Promotion blocked: a release asset is missing or empty.');
               return;
             }
-            
-            const latestRelease = releases[0];
-            if (!latestRelease.prerelease) {
-              console.log(`Latest release ${latestRelease.tag_name} is already latest. Skipping.`);
+
+            const ref = await github.rest.git.getRef({owner, repo, ref: 'tags/' + latest.tag_name});
+            let target = ref.data.object;
+            while (target.type === 'tag') target = (await github.rest.git.getTag({owner, repo, tag_sha: target.sha})).data.object;
+            if (target.type !== 'commit') return;
+            const sha = target.sha;
+            const {data: runs} = await github.rest.actions.listWorkflowRuns({owner, repo, workflow_id: 'post_release.yml', head_sha: sha, per_page: 100});
+            const runTitle = 'Package release ' + latest.tag_name;
+            const latestRun = runs.workflow_runs.filter(run => run.event === 'release' && run.head_sha === sha &&
+              (run.display_title === runTitle || run.head_branch === latest.tag_name) &&
+              Date.parse(run.created_at) >= publishedAt)
+              .sort((a, b) => b.run_number - a.run_number || b.run_attempt - a.run_attempt || b.id - a.id)[0];
+            if (!latestRun || latestRun.status !== 'completed' || latestRun.conclusion !== 'success') {
+              console.log('Promotion blocked: the latest release workflow for this tag has not succeeded.');
               return;
             }
-            
-            const latestPre = latestRelease;
-            
-            if (latestPre && latestPre.published_at) {
-              if (latestPre.body && latestPre.body.toLowerCase().includes('[no-release]')) {
-                console.log(`Skipping latest prerelease ${latestPre.tag_name} due to [no-release] tag.`);
-              } else {
-                const publishedAt = new Date(latestPre.published_at);
-                const hoursSincePublish = (now - publishedAt) / (1000 * 60 * 60);
-                
-                if (hoursSincePublish >= 48) {
-                  const version = latestPre.tag_name.replace(/^v/, '');
-                  const [major, minor] = version.split('.').map(Number);
-                  const expectedAssets = ['EricGameLauncher_' + version + '.zip'];
-                  if (major > 1 || (major === 1 && minor >= 4)) expectedAssets.push('EricGameLauncher_Setup_' + version + '.exe');
-                  const missingAssets = expectedAssets.filter(name => !(latestPre.assets || []).some(asset => asset.name === name && asset.size > 0));
-                  if (missingAssets.length) {
-                    console.log('Promotion blocked: release packages are missing or empty: ' + missingAssets.join(', '));
-                    return;
-                  }
-                  const ref = await github.rest.git.getRef({owner, repo, ref: 'tags/' + latestPre.tag_name});
-                  let sha = ref.data.object.sha;
-                  if (ref.data.object.type === 'tag') sha = (await github.rest.git.getTag({owner, repo, tag_sha: sha})).data.object.sha;
-                  const {data: runs} = await github.rest.actions.listWorkflowRuns({owner, repo, workflow_id: 'post_release.yml', head_sha: sha, per_page: 100});
-                  const latestRun = runs.workflow_runs.filter(run => run.event === 'release' && run.head_sha === sha)
-                    .sort((a, b) => b.run_number - a.run_number || b.run_attempt - a.run_attempt || b.id - a.id)[0];
-                  if (!latestRun || latestRun.status !== 'completed' || latestRun.conclusion !== 'success') {
-                    console.log('Promotion blocked: latest release pipeline for this commit has not succeeded.');
-                    return;
-                  }
-                  const issues = await github.paginate(github.rest.issues.listForRepo, {owner, repo, state: 'open', labels: 'block-release', per_page: 100});
-                  if (issues.length) { console.log('Promotion blocked by block-release issue.'); return; }
-                  console.log(`Promoting release ${latestPre.tag_name} to latest`);
-                  await github.rest.repos.updateRelease({
-                    owner,
-                    repo,
-                    release_id: latestPre.id,
-                    prerelease: false,
-                    make_latest: "true"
-                  });
-                } else {
-                  console.log(`Latest prerelease ${latestPre.tag_name} has not reached 48 hours yet (${hoursSincePublish.toFixed(1)}h).`);
-                }
-              }
-            } else {
-              console.log("No prerelease found.");
+
+            const issues = await github.paginate(github.rest.issues.listForRepo, {owner, repo, state: 'open', labels: 'block-release', per_page: 100});
+            if (issues.length) {
+              console.log('Promotion blocked by a block-release issue.');
+              return;
             }
+            const {data: current} = await github.rest.repos.getRelease({owner, repo, release_id: latest.id});
+            if (current.id !== latest.id || current.tag_name !== latest.tag_name || current.published_at !== latest.published_at ||
+                current.draft || !current.prerelease || isHeld(current) || !hasAssets(current)) return;
+            await github.rest.repos.updateRelease({owner, repo, release_id: latest.id, prerelease: false, make_latest: 'true'});

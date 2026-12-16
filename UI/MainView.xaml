@@ -172,7 +172,7 @@
                                                 <TextBlock x:Name="MenuVersionText"
                                                            FontSize="11"
                                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                                <TextBlock Text="Developed by EricZhang" 
+                                                <TextBlock Text="Developed by EricSoft"
                                                            FontSize="10"
                                                            Margin="0,2,0,0"
                                                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>

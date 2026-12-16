@@ -376,5 +376,5 @@ flowchart TB
 
 ---
 <div align="center">
-  Made with ❤️ by EricZhang233
+  Developed by EricSoft
 </div>

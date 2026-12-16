@@ -76,7 +76,13 @@ internal static class LogService
         }
         catch (Exception ex)
         {
-            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "ericgamelauncher-log-error.txt"), SensitiveText.Redact(ex.Message) + Environment.NewLine); } catch { }
+            try
+            {
+                string path = ConfigService.LogFailurePath;
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.AppendAllText(path, SensitiveText.Redact(ex.Message) + Environment.NewLine);
+            }
+            catch { }
         }
         finally { if (output != null) await output.DisposeAsync(); }
     }

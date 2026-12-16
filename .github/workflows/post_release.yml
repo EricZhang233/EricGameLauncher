@@ -1,4 +1,5 @@
 name: EricGameLauncher-PostRelease
+run-name: Package release ${{ github.event.release.tag_name }}
 
 on:
   release:
@@ -24,10 +25,12 @@ jobs:
           script: |
             const {owner, repo} = context.repo;
             const release = context.payload.release;
-            if (!release?.id || !release.tag_name.startsWith('v')) throw new Error('Missing release identity.');
+            if (!release?.id || !/^v\d+(?:\.\d+){2,3}$/.test(release.tag_name)) throw new Error('Expected a release tag in vX.Y.Z or vX.Y.Z.W format.');
             const {data: current} = await github.rest.repos.getRelease({owner, repo, release_id: release.id});
             if (current.id !== release.id || current.tag_name !== release.tag_name || current.published_at !== release.published_at || current.draft) throw new Error('Release state changed; refusing to replace body.');
-            await github.rest.repos.updateRelease({owner, repo, release_id: release.id, body: '正在构建，稍后将在此显示更新日志和软件包'});
+            const held = /\[no-release\]/i.test(current.name ?? '') || /\[no-release\]/i.test(current.body ?? '');
+            const body = '正在构建，稍后将在此显示更新日志和软件包\n\n[build-in-progress]' + (held ? '\n\n[no-release]' : '');
+            await github.rest.repos.updateRelease({owner, repo, release_id: release.id, body});
   build:
     needs: prepare_release
     uses: ./.github/workflows/build_release.yml
@@ -98,9 +101,14 @@ jobs:
             if (!release?.id || !release.tag_name.startsWith('v')) throw new Error('Missing release identity.');
             const {data: current} = await github.rest.repos.getRelease({owner, repo, release_id: release.id});
             if (current.id !== release.id || current.tag_name !== release.tag_name || current.published_at !== release.published_at || current.draft) throw new Error('Release state changed; refusing to publish notes.');
-            const body = require('fs').readFileSync('.releasenote.md', 'utf8');
-            if (!body.trim()) throw new Error('Tagged release notes are empty.');
-            await github.rest.repos.updateRelease({owner, repo, release_id: release.id, body});
+            const notes = require('fs').readFileSync('.releasenote.md', 'utf8').replace(/^\uFEFF/, '');
+            const firstBreak = notes.indexOf('\n');
+            const name = notes.slice(0, firstBreak).trim();
+            let body = notes.slice(firstBreak + 1);
+            if (firstBreak < 0 || !name || !body.trim()) throw new Error('Tagged release notes require a title on line one and a body from line two onward.');
+            const held = /\[no-release\]/i.test(current.name ?? '') || /\[no-release\]/i.test(current.body ?? '');
+            if ((held || /\[no-release\]/i.test(name)) && !/\[no-release\]/i.test(body)) body = body.trimEnd() + '\n\n[no-release]\n';
+            await github.rest.repos.updateRelease({owner, repo, release_id: release.id, name, body});
   draft_failed_release:
     needs: [prepare_release, build, upload_asset, publish_notes]
     if: ${{ always() && startsWith(github.event.release.tag_name, 'v') && (needs.prepare_release.result != 'success' || needs.build.result != 'success' || needs.upload_asset.result != 'success' || needs.publish_notes.result != 'success') }}
@@ -114,7 +122,8 @@ jobs:
           script: |
             const {owner, repo} = context.repo;
             const release = context.payload.release;
-            if (!release?.id || !release.tag_name.startsWith('v')) throw new Error('Missing release identity.');
+            if (!release?.id) throw new Error('Missing release identity.');
+            if (!/^v\d+(?:\.\d+){2,3}$/.test(release.tag_name)) return;
             let current;
             try {
               current = (await github.rest.repos.getRelease({owner, repo, release_id: release.id})).data;

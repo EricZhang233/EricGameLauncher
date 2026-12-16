@@ -37,4 +37,11 @@ finally
     EricGameLauncher.Testing.TestWorkspace.DeleteFixture(root);
 }
 
-namespace EricGameLauncher { internal static class ConfigService { internal static string SystemCachePath = ""; } }
+namespace EricGameLauncher
+{
+    internal static class ConfigService
+    {
+        internal static string SystemCachePath = "";
+        internal static string LogFailurePath => Path.Combine(SystemCachePath, "log-error.txt");
+    }
+}
