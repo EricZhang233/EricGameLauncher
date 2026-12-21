@@ -43,7 +43,7 @@ announcements:
       To keep using a portable copy, choose Extract in Setup and select a new writable folder. To switch to an installed copy, choose Install.
       Open the new launcher, go to Settings → Data → Import / Export, select Import from an older copy, and choose the old program folder after closing the old launcher. Review the source before confirming. The launcher checks the local Data folder first, then the previous system data location. After a successful import, the selected old program folder is moved to the Recycle Bin. Back up any other files you want to keep from that folder first.
     time: "2026-12-21T14:46:47Z"
-    position: top
+    position: normal
     visible: true
 
   - id: "welcome-1"
@@ -87,16 +87,3 @@ announcements:
     time: "2026-06-01T00:00:40Z"
     position: top
     visible: false
-
-  - id: "outdated-versions-1"
-    title_zh: |
-      停止维护版本列表
-    title_en: |
-      Versions No Longer Maintained
-    body_zh: |
-      v1.3.1 及更早版本已停止维护。请从 GitHub Releases 下载新版 Setup，并参照升级与数据迁移指南操作。
-    body_en: |
-      v1.3.1 and earlier are no longer maintained. Download the new Setup from GitHub Releases and follow the upgrade and data migration guide.
-    time: "2026-11-08T10:54:00Z"
-    position: bottom
-    visible: true
