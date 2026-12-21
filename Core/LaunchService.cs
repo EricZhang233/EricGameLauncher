@@ -34,15 +34,15 @@ public static class LaunchService
         return CompleteLaunch(item, outcome);
     }
 
-    private sealed record LaunchRequest(string? Title, string Id, (string path, bool admin) Target,
+    private sealed record LaunchRequest(string? Title, string Id, long LaunchCount, (string path, bool admin) Target,
         (string path, bool admin)? Alongside);
 
     private static LaunchRequest CreateRequest(AppItem item, bool useAlt, bool requestAlongside, bool? adminOverride)
-        => new(item.Title, item.Id, GetLaunchTarget(item, useAlt, adminOverride), GetAlongsideTarget(item, requestAlongside));
+        => new(item.Title, item.Id, item.LaunchCount, GetLaunchTarget(item, useAlt, adminOverride), GetAlongsideTarget(item, requestAlongside));
 
     private static LaunchResult CompleteLaunch(AppItem item, (LaunchResult Result, long? Count) outcome)
     {
-        if (outcome.Count.HasValue) item.LaunchCount = outcome.Count.Value;
+        if (outcome.Count.HasValue) item.LaunchCount = Math.Max(item.LaunchCount, outcome.Count.Value);
         return outcome.Result;
     }
 
@@ -58,7 +58,9 @@ public static class LaunchService
             long? count = null;
             try
             {
-                count = LaunchCountCache.Increment(request.Id);
+                count = ConfigService.IncrementLaunchCount(request.Id);
+                if (count.HasValue) JumpListService.Refresh();
+                else count = request.LaunchCount == long.MaxValue ? long.MaxValue : request.LaunchCount + 1;
             }
             catch (Exception ex) { LogService.Write("Launch", "Launch count persistence failed", ex); }
 

@@ -85,6 +85,11 @@ await check('installer for another version cannot authorize promotion', { releas
 await check('legacy ZIP-only release remains supported', { release: { tag_name: 'v1.3.1', assets: [{name: 'EricGameLauncher_1.3.1.zip', size: 1}] } }, true);
 await check('future major version also requires its installer', { release: { tag_name: 'v2.0.0', assets: [{name: 'EricGameLauncher_2.0.0.zip', size: 1}] } }, false);
 await check('four-part versions accept matching dual packages', { release: { tag_name: 'v1.4.0.1', assets: [{name: 'EricGameLauncher_1.4.0.1.zip', size: 1}, {name: 'EricGameLauncher_Setup_1.4.0.1.exe', size: 1}] } }, true);
+await check('v1.4.1 can promote with Setup alone', { release: { tag_name: 'v1.4.1', assets: [{name: 'EricGameLauncher_Setup_1.4.1.exe', size: 1}] } }, true);
+await check('a ZIP cannot substitute for Setup from v1.4.1', { release: { tag_name: 'v1.4.1', assets: [{name: 'EricGameLauncher_1.4.1.zip', size: 1}] } }, false);
+await check('an empty Setup blocks an EXE-only release', { release: { tag_name: 'v1.4.1', assets: [{name: 'EricGameLauncher_Setup_1.4.1.exe', size: 0}] } }, false);
+await check('removing Setup during validation blocks promotion', { release: { tag_name: 'v1.4.1', assets: [{name: 'EricGameLauncher_Setup_1.4.1.exe', size: 1}] }, current: {assets: []} }, false);
+await check('future major versions can promote with Setup alone', { release: { tag_name: 'v2.0.0', assets: [{name: 'EricGameLauncher_Setup_2.0.0.exe', size: 1}] } }, true);
 await check('blocking issue prevents promotion', { blocked: true }, false);
 await check('API failure prevents promotion', { apiError: true }, false);
 await check('validated release can be promoted', {}, true);

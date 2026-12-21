@@ -27,6 +27,7 @@ public static class ItemService
     {
         target.Title = source.Title; target.ExePath = source.ExePath; target.IconPath = source.IconPath;
         target.IsPlatform = source.IsPlatform; target.Pin = source.Pin;
+        target.LaunchCount = source.LaunchCount;
         target.IsAdmin = source.IsAdmin; target.MgrPath = source.MgrPath; target.IsMgrAdmin = source.IsMgrAdmin;
         target.AlternativeLaunchCommand = source.AlternativeLaunchCommand; target.UseAlternativeLaunch = source.UseAlternativeLaunch; target.IsAltAdmin = source.IsAltAdmin;
         target.AlongsideCommand = source.AlongsideCommand; target.RunAlongside = source.RunAlongside; target.IsAlongsideAdmin = source.IsAlongsideAdmin;

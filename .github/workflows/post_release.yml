@@ -46,41 +46,37 @@ jobs:
         with:
           ref: refs/tags/${{ github.event.release.tag_name }}
           persist-credentials: false
-      - name: Download this run's release package
+      - name: Download this run's Setup
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           name: ${{ needs.build.outputs.artifact_name }}
           path: ${{ runner.temp }}/egl-release-package
-      - name: Upload package to matching Release
+      - name: Upload Setup to matching Release
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         env:
-          PACKAGE_PATH: ${{ runner.temp }}/egl-release-package/${{ needs.build.outputs.package_name }}
           INSTALLER_PATH: ${{ runner.temp }}/egl-release-package/${{ needs.build.outputs.installer_name }}
         with:
           script: |
             const {owner, repo} = context.repo;
             const release = context.payload.release;
-            if (!release?.id || !release.tag_name.startsWith('v')) throw new Error('Missing release identity.');
+            if (!release?.id || !/^v\d+(?:\.\d+){2,3}$/.test(release.tag_name)) throw new Error('Missing release identity.');
             const guard = async () => {
               const {data: current} = await github.rest.repos.getRelease({owner, repo, release_id: release.id});
               if (current.id !== release.id || current.tag_name !== release.tag_name || current.published_at !== release.published_at || current.draft) throw new Error('Release state changed; refusing asset upload.');
             };
             await guard();
-            const files = [process.env.PACKAGE_PATH, process.env.INSTALLER_PATH].map((file, index) => {
-              const name = require('path').basename(file);
-              const data = require('fs').readFileSync(file);
-              if (!data.length || !name.endsWith(index === 0 ? '.zip' : '.exe')) throw new Error('Missing release package.');
-              return {name, data};
-            });
+            const file = process.env.INSTALLER_PATH;
+            const name = require('path').basename(file);
+            if (name !== 'EricGameLauncher_Setup_' + release.tag_name.slice(1) + '.exe') throw new Error('Setup name does not match the release tag.');
+            const data = require('fs').readFileSync(file);
+            if (!data.length) throw new Error('Release Setup is empty.');
             const assets = await github.paginate(github.rest.repos.listReleaseAssets, {owner, repo, release_id: release.id, per_page: 100});
-            for (const asset of assets.filter(asset => files.some(file => file.name === asset.name))) {
+            for (const asset of assets.filter(asset => asset.name === name)) {
               await guard();
               await github.rest.repos.deleteReleaseAsset({owner, repo, asset_id: asset.id});
             }
-            for (const {name, data} of files) {
-              await guard();
-              await github.rest.repos.uploadReleaseAsset({owner, repo, release_id: release.id, name, data, headers: {'content-type': name.endsWith('.zip') ? 'application/zip' : 'application/vnd.microsoft.portable-executable', 'content-length': data.length}});
-            }
+            await guard();
+            await github.rest.repos.uploadReleaseAsset({owner, repo, release_id: release.id, name, data, headers: {'content-type': 'application/vnd.microsoft.portable-executable', 'content-length': data.length}});
             await guard();
   publish_notes:
     needs: upload_asset

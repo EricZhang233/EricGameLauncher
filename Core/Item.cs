@@ -661,6 +661,8 @@ public class AppItemDto
     public bool? IsPlatform { get; set; }
     [YamlMember(Alias = "pin")]
     public bool? Pin { get; set; }
+    [YamlMember(Alias = "launchCount")]
+    public long LaunchCount { get; set; }
     [YamlMember(Alias = "id")]
     public string Id { get; set; } = string.Empty;
 
@@ -697,6 +699,7 @@ public class AppItemDto
             Id = vm.Id,
             IsPlatform = vm.IsPlatform,
             Pin = vm.Pin,
+            LaunchCount = vm.LaunchCount,
             Status = vm.Status,
             DeletedAt = vm.DeletedAt,
             Title = vm.Title,
@@ -726,6 +729,7 @@ public class AppItemDto
             ExePath = Actions?.Main?.Path,
             IsPlatform = IsPlatform ?? PlatformRecognition.IsPlatform(Actions?.Main?.Path),
             Pin = Pin ?? (IsPlatform ?? PlatformRecognition.IsPlatform(Actions?.Main?.Path)),
+            LaunchCount = Math.Max(0, LaunchCount),
             IsAdmin = Actions?.Main?.IsAdmin ?? false,
             Id = string.IsNullOrEmpty(Id) ? PathHashHelper.GetPathHash(Actions?.Main?.Path ?? "") : Id,
             Status = Status,

@@ -78,7 +78,6 @@ internal static class StoragePaths
         return Path.GetFullPath(Path.Combine(root, relative.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar)));
     }
 
-    internal static string LaunchCountsFile(string cache, string data) => Path.Combine(cache, "launch-counts-" + PathKey(data)[..16] + ".json");
 
     internal static Mutex DataMutex(string path) => new(false, "Local\\EricGameLauncher.Data." + PathKey(path));
 

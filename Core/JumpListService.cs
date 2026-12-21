@@ -5,12 +5,8 @@ namespace EricGameLauncher;
 public static class JumpListService
 {
     public const string AppId = "EricSoft.EricGameLauncher";
-    private static List<AppItem>? _catalog;
-    private static readonly StaRefreshQueue Queue = new(RefreshSnapshot, ex =>
-    {
-        _catalog = null;
-        LogService.Write("JumpList", "Refresh failed; next request will reload configuration", ex);
-    });
+    private static readonly StaRefreshQueue Queue = new(_ => RefreshSnapshot(), ex =>
+        LogService.Write("JumpList", "Refresh failed; next request will reload configuration", ex));
 
     public static void FlushPending()
     {
@@ -36,30 +32,20 @@ public static class JumpListService
         Marshal.ThrowExceptionForHR(SetCurrentProcessExplicitAppUserModelID(AppId));
         UpdateShortcutIds();
         ConfigService.DataChanged += Refresh;
-        LaunchCountCache.Changed += RefreshCounts;
         Refresh();
     }
 
     public static void Refresh()
     {
-        RefreshCore(true);
-    }
-
-    private static void RefreshCounts() => RefreshCore(false);
-
-    private static void RefreshCore(bool reloadItems)
-    {
         if (DebugPaths.IsDebug()) return;
-        try { Queue.Request(reloadItems); }
+        try { Queue.Request(true); }
         catch (Exception ex) { LogService.Write("JumpList", "Could not schedule refresh", ex); }
     }
 
-    private static void RefreshSnapshot(bool reloadItems)
+    private static void RefreshSnapshot()
     {
         using var publication = EnterPublication();
-        if (reloadItems || _catalog == null) _catalog = ConfigService.LoadItems().Where(x => x.Status == 0).ToList();
-        var items = _catalog;
-        LaunchCountCache.Populate(items);
+        var items = ConfigService.LoadItems();
         var tasks = new List<NativeJumpList.Task?>();
         foreach (var group in TaskGroups(items))
         {

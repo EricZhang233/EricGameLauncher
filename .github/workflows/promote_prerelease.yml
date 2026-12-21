@@ -32,9 +32,11 @@ jobs:
             if (!Number.isFinite(hoursSincePublish) || hoursSincePublish < 48) return;
 
             const version = latest.tag_name.slice(1);
-            const [major, minor] = version.split('.').map(Number);
-            const expectedAssets = ['EricGameLauncher_' + version + '.zip'];
-            if (major > 1 || (major === 1 && minor >= 4)) expectedAssets.push('EricGameLauncher_Setup_' + version + '.exe');
+            const [major, minor, patch] = version.split('.').map(Number);
+            const hasInstaller = major > 1 || (major === 1 && minor >= 4);
+            const expectedAssets = [];
+            if (!hasInstaller || (major === 1 && minor === 4 && patch === 0)) expectedAssets.push('EricGameLauncher_' + version + '.zip');
+            if (hasInstaller) expectedAssets.push('EricGameLauncher_Setup_' + version + '.exe');
             const hasAssets = release => expectedAssets.every(name => (release.assets ?? []).some(asset => asset.name === name && asset.size > 0));
             if (!hasAssets(latest)) {
               console.log('Promotion blocked: a release asset is missing or empty.');

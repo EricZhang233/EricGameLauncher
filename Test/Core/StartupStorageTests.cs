@@ -63,7 +63,6 @@ public sealed class StartupStorageTests : IDisposable
                   path: 'C:\fixture.exe'
             """);
         Write(unusable.Cache, StoragePaths.AnnouncementsFileName, "notice from newest cache");
-        Write(source.Cache, Path.GetFileName(StoragePaths.LaunchCountsFile(source.Cache, source.Data)), "{}");
         Write(source.Cache, "transient.download", "temporary");
         Write(unusable.Data, "items.yaml", "version: 17\nitems: []");
         Write(latest.Data, "settings.yaml", "appTitle: [not, a, title]");
@@ -76,7 +75,6 @@ public sealed class StartupStorageTests : IDisposable
         Assert.Equal(source.Data, File.ReadAllText(Path.Combine(latest.Data, StoragePaths.LegacySystemMarker)));
         Assert.True(File.Exists(Path.Combine(latest.Data, "ico", "cover.ico")));
         Assert.Equal("notice from newest cache", File.ReadAllText(Path.Combine(latest.Cache, StoragePaths.AnnouncementsFileName)));
-        Assert.True(File.Exists(StoragePaths.LaunchCountsFile(latest.Cache, latest.Data)));
         Assert.False(File.Exists(Path.Combine(latest.Cache, "transient.download")));
         Assert.True(File.Exists(Path.Combine(source.Data, "settings.yaml")));
         Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(latest.Data)!, ".egl-storage-previous-*"));
@@ -125,18 +123,27 @@ public sealed class StartupStorageTests : IDisposable
     }
 
     [Fact]
-    public void PortableHistoryUsesTheProgramFolderAndSharedCache()
+    public void PortableHistoryKeepsLaunchCountsInTheItemList()
     {
         string program = Path.Combine(fixture.FullName, "program");
         string cache = Path.Combine(fixture.FullName, "cache");
         string old = Path.Combine(program, "OldData");
         string latest = Path.Combine(program, "Data");
         Write(old, "settings.yaml", "appTitle: Portable");
-        Write(cache, Path.GetFileName(StoragePaths.LaunchCountsFile(cache, old)), "{\"item\": 2}");
+        const string items = """
+            version: 1
+            items:
+            - id: item
+              launchCount: 2
+              actions:
+                main:
+                  path: 'C:\fixture.exe'
+            """;
+        Write(old, "items.yaml", items);
 
         Assert.True(StartupStorageMigration.Migrate([old, latest], [cache], 1, _ => { }));
         Assert.Equal("appTitle: Portable", File.ReadAllText(Path.Combine(latest, "settings.yaml")));
-        Assert.Equal("{\"item\": 2}", File.ReadAllText(StoragePaths.LaunchCountsFile(cache, latest)));
+        Assert.Equal(items, File.ReadAllText(Path.Combine(latest, "items.yaml")));
         Assert.True(File.Exists(Path.Combine(old, "settings.yaml")));
     }
 

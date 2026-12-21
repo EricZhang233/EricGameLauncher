@@ -106,14 +106,10 @@ Installed mode stores settings, the library, recycled items and icons in `%Progr
 
 Once portable data storage is configured, close the launcher before moving or copying the whole program directory, keeping its `Data` folder intact. The destination computer still needs the runtime dependencies, and game paths must match its actual installation locations. Temporary caches and launch counts do not travel with the directory. You can also transfer data through [configuration backup and restore](#backup).
 
-#### Extract the portable ZIP directly
-
-Download `EricGameLauncher_<version>.zip` from [Releases](https://github.com/EricZhang233/EricGameLauncher/releases/latest), extract all files into a writable directory, and run `EricGameLauncher.exe`. Follow step 4 above to check the storage mode and install the required x64 runtime dependencies.
-
 ### Update, migrate and remove
 
 *   **Update an installed copy**. Use the application's updater, or run the Setup EXE and choose Upgrade. The upgrade uses the registered directory and shortcut choices. If you have 1.4.0 installed, download and run the new Setup for this first upgrade.
-*   **Update a portable copy**. Use the application's updater. If you are using a portable copy of 1.4.0, close the app and extract the new portable ZIP over the current program directory, keeping the existing `Data` folder. Your storage mode stays the same.
+*   **Update a portable copy**. Close the old launcher, download the new Setup EXE, and choose Extract to deploy it to a new writable folder. Open the new launcher and select Import from an older copy under Settings → Data → Import / Export. A successful import moves the old program folder to the Recycle Bin. Back up any other files you want to keep from that folder first.
 *   **Switch to installed mode**: First switch the current extracted copy to System data storage and confirm that migration has finished, then run the Setup EXE to install. You can also export a configuration backup and import it into the installed copy.
 *   **Uninstall an installed copy**: Use **Windows Settings → Apps → Installed apps**, or run `Uninstall.exe` in the installation directory. The fixed system data directory is removed by default. Select Keep data to retain settings, items and icons; the success screen shows their location.
 *   **Remove a portable copy**: Remove shortcuts created through the application, turn off Quick Start and exit, then delete that copy's program directory. Portable data is in its `Data` folder, so export a backup first if you want to keep it. System-mode data is stored in the system data directory and is not deleted with the program directory.
@@ -206,7 +202,7 @@ Choose **Import from an older copy** and select the folder of a closed portable 
 
 Click the configuration import/export icon in **Settings → Data** to back up, restore and view results in one dialog. This is available in installed and extracted copies and in both data storage modes.
 
-*   **Export a ZIP**: Choose a filename and location to back up settings, the main library, recycled items and referenced icons, including a custom application icon. Game files, temporary caches and launch counts are excluded. Missing icons are reported by count while the rest of the configuration can still be exported.
+*   **Export a ZIP**: Choose a filename and location to back up settings, the main library, recycled items and referenced icons, including a custom application icon. Launch counts are backed up with their entries. Game files and temporary caches are excluded. Missing icons are reported by count while the rest of the configuration can still be exported.
 *   **Recognize a backup**: Before importing, the application checks the backup format, configuration contents and icon integrity. It displays the filename, backup format and configuration versions, the generating application version and creation time in local time. An application release package cannot be imported as a configuration backup.
 *   **Choose what to restore**: Select Settings and Items and icons separately. Unselected contents are retained; recycled items are restored together with Items and icons.
 *   **Replace or add without duplicates**: Replace substitutes the selected contents. Add without duplicates keeps existing setting values, fills in missing fields and skips items with duplicate launch targets. New items receive new IDs if their IDs conflict. The result shows the numbers added and skipped.
@@ -217,7 +213,7 @@ Click the configuration import/export icon in **Settings → Data** to back up, 
 
 *   **Silent update checks**: GitHub Releases is queried on startup; a new version is indicated by the version number and update icon. Mandatory updates display an update dialog.
 *   **Two channels**: **Official** receives stable releases, while **Dev** can receive prereleases.
-*   **One-click download and install**: Download and install an available update. Installed copies also update their version registration and shortcuts; extracted copies update the application files in their directory. Updates preserve the current deployment type and data storage mode. You can also repair the current version when its release package is available. Manual checks show progress immediately in the update window.
+*   **One-click download and install**: Installed copies can use the built-in updater to download Setup and upgrade while maintaining their version registration and shortcuts. Setup can also repair the current version when available. For extracted copies, follow the manual steps under Update a portable copy.
 *   **Update history**: A version list on the left and the full notes on the right, with jump-to-any-version navigation, sourced from GitHub release records.
 *   **Announcement center**: Cloud announcements are fetched on startup, bodies support Markdown in Chinese and English, read state is persisted locally, and unread items carry a red dot.
 *   **Update protection**: The downloaded package must match the GitHub asset SHA256 before the launcher exits and installation begins. Verification failures can be retried or dismissed. Installation failures trigger rollback; failed rollback preserves the recovery backup.

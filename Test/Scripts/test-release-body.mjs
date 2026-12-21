@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 
 const workflow = readFileSync(new URL('../../.github/workflows/post_release.yml', import.meta.url), 'utf8');
+const buildWorkflow = readFileSync(new URL('../../.github/workflows/build_release.yml', import.meta.url), 'utf8');
+assert.match(buildWorkflow, /path: \$\{\{ steps\.package\.outputs\.installer_path \}\}/);
+assert.doesNotMatch(buildWorkflow, /package_path|package_name/);
 assert.equal(existsSync(new URL('../../.github/workflows/validate.yml', import.meta.url)), false);
 assert.doesNotMatch(workflow, /needs\.validate|needs: validate|^  validate:/m);
 assert.match(workflow, /build:\r?\n    needs: prepare_release/);
@@ -75,11 +78,11 @@ for (const [name, execute] of [['preparation', prepare], ['finalization', finali
 await check('empty final notes are rejected before modifying the release', finalize, {notes: ' \r\n ', error: true});
 await check('release notes without a physical first-line title are rejected', finalize, {notes: '\nBody only\n', error: true});
 await check('release notes with only a title are rejected', finalize, {notes: 'Title only', error: true});
-process.env.PACKAGE_PATH = '/fixture/package.zip';
-process.env.INSTALLER_PATH = '/fixture/setup.exe';
-for (const state of ['normal', 'missing', 'replaced', 'draft', 'republished', 'deleted-during-upload']) {
+const setupName = 'EricGameLauncher_Setup_1.4.1.exe';
+for (const state of ['normal', 'missing', 'replaced', 'draft', 'republished', 'deleted-during-upload', 'wrong-setup-version', 'empty-setup']) {
   const calls = [];
-  const release = {id: 17, tag_name: 'v1.3.1', published_at: 'original'};
+  const release = {id: 17, tag_name: 'v1.4.1', published_at: 'original'};
+  process.env.INSTALLER_PATH = '/fixture/' + (state === 'wrong-setup-version' ? 'EricGameLauncher_Setup_1.4.0.exe' : setupName);
   const repos = {
     getRelease: async ({release_id}) => {
       assert.equal(release_id, 17);
@@ -87,26 +90,30 @@ for (const state of ['normal', 'missing', 'replaced', 'draft', 'republished', 'd
       return {data: {...release, id: state === 'replaced' ? 18 : 17, draft: state === 'draft', published_at: state === 'republished' ? 'new' : 'original'}};
     },
     listReleaseAssets: () => {},
-    deleteReleaseAsset: async args => { assert.ok([19, 20].includes(args.asset_id)); calls.push('delete:' + args.asset_id); },
+    deleteReleaseAsset: async args => { assert.equal(args.asset_id, 20); calls.push('delete:' + args.asset_id); },
     uploadReleaseAsset: async args => {
       assert.equal(args.release_id, 17);
-      assert.ok(['package.zip', 'setup.exe'].includes(args.name));
-      assert.equal(args.headers['content-type'], args.name.endsWith('.zip') ? 'application/zip' : 'application/vnd.microsoft.portable-executable');
+      assert.equal(args.name, setupName);
+      assert.equal(args.headers['content-type'], 'application/vnd.microsoft.portable-executable');
       assert.equal(args.headers['content-length'], args.data.length);
       if (state === 'deleted-during-upload') throw Object.assign(new Error('removed'), {status: 404});
       calls.push('upload:' + args.name);
     }
   };
-  const github = {rest: {repos}, paginate: async (_, args) => { assert.equal(args.release_id, 17); return [{id: 19, name: 'package.zip'}, {id: 20, name: 'setup.exe'}, {id: 21, name: 'unrelated.txt'}]; }};
-  const requireFixture = name => name === 'fs' ? {readFileSync: () => Buffer.from('package')} : {basename: path => path.split('/').at(-1)};
+  const github = {rest: {repos}, paginate: async (_, args) => { assert.equal(args.release_id, 17); return [{id: 19, name: 'EricGameLauncher_1.4.1.zip'}, {id: 20, name: setupName}, {id: 21, name: 'unrelated.txt'}]; }};
+  const requireFixture = name => name === 'fs' ? {readFileSync: path => {
+    assert.equal(path, '/fixture/' + setupName);
+    return Buffer.from(state === 'empty-setup' ? '' : 'setup');
+  }} : {basename: path => path.split('/').at(-1)};
   let failed = false;
   try { await upload(github, {repo: {owner: 'fixture', repo: 'fixture'}, payload: {release}}, requireFixture); }
   catch { failed = true; }
   assert.equal(failed, state !== 'normal');
   assert.equal(calls.some(call => call.startsWith('upload:')), state === 'normal');
-  assert.equal(calls.filter(call => call.startsWith('upload:')).length, state === 'normal' ? 2 : 0);
-  if (state === 'normal') assert.deepEqual(calls, ['delete:19', 'delete:20', 'upload:package.zip', 'upload:setup.exe']);
+  if (state === 'normal') assert.deepEqual(calls, ['delete:20', 'upload:' + setupName]);
+  else if (state !== 'deleted-during-upload') assert.deepEqual(calls, []);
   checks++;
   console.log('PASS asset upload stays bound to original release: ' + state);
 }
+delete process.env.INSTALLER_PATH;
 console.log(`${checks} checks passed.`);

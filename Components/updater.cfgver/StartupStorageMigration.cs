@@ -88,7 +88,7 @@ internal static class StartupStorageMigration
         CopyIcons(source, staging);
         File.WriteAllText(Path.Combine(staging, StoragePaths.LegacySystemMarker), source);
         if (!StorageDocuments.IsUsable(staging, version)) throw new IOException("Migrated configuration did not validate.");
-        MigrateCache(cacheHistory, source, target, log);
+        MigrateCache(cacheHistory, log);
         using (var ready = File.Create(Path.Combine(staging, StoragePaths.ReadyMarker))) ready.Flush(flushToDisk: true);
         Promote(staging, target, log);
     }
@@ -129,18 +129,16 @@ internal static class StartupStorageMigration
         output.Flush(flushToDisk: true);
     }
 
-    private static void MigrateCache(IReadOnlyList<string> history, string source, string target, Action<string> log)
+    private static void MigrateCache(IReadOnlyList<string> history, Action<string> log)
     {
         try
         {
             string latest = history[^1];
             string newestRead = Path.Combine(latest, StoragePaths.AnnouncementsFileName);
-            string newestCounts = StoragePaths.LaunchCountsFile(latest, target);
             foreach (string previous in history.Reverse())
             {
                 if (!IsPlainDirectory(previous) || !IsPlainDirectory(Path.GetDirectoryName(previous)!)) continue;
                 CopyCacheFile(Path.Combine(previous, StoragePaths.AnnouncementsFileName), newestRead);
-                CopyCacheFile(StoragePaths.LaunchCountsFile(previous, source), newestCounts);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

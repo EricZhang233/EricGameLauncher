@@ -35,6 +35,8 @@ internal static class ConfigurationFeatures
             var first = ItemService.CreateItem("Archive one", @"C:\Archive\One.exe", icon: externalIcon);
             var second = ItemService.CreateItem("Archive two", @"C:\Archive\Two.exe", icon: externalIcon);
             var recycled = ItemService.CreateItem("Archive recycled", @"C:\Archive\Recycled.exe", icon: externalIcon);
+            second.LaunchCount = 3;
+            recycled.LaunchCount = 4;
             ItemService.AddItem(first);
             ItemService.AddItem(second);
             ItemService.AddItem(recycled);
@@ -88,6 +90,8 @@ internal static class ConfigurationFeatures
             check(ConfigService.AppTitle == "Merge destination" && window.Width == 999 && window.X == 12 && mergedSettings["language"].ToString() == "EN", "settings merge keeps existing values and fills missing top-level and nested fields");
             check(File.ReadAllBytes(restoredSecond.IconPath!).SequenceEqual(icon) && Path.GetDirectoryName(restoredSecond.IconPath) == ConfigService.FixedCachePath, "imported item icons use local collision-free filenames with the original bytes");
             check(ConfigService.LoadRecycleBinItems().Single().Title == recycled.Title, "configuration import retains recycle-bin entries");
+            check(restoredSecond.LaunchCount == 3 && ConfigService.LoadRecycleBinItems().Single().LaunchCount == 4,
+                "configuration export and import retain launch counts for active and recycled items");
             var repeated = package.Import(both, ConfigurationImportMode.Merge, ConfigurationArchive.Preview(both));
             check(repeated.Added == 0 && repeated.Skipped == 3, "repeated merge is idempotent across active and recycled entries");
             byte[] settingsBefore = File.ReadAllBytes(settingsPath);

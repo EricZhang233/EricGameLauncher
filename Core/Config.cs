@@ -422,10 +422,40 @@ public static partial class ConfigService
         foreach (var item in proposed)
         {
             string key = keyOf(item);
-            if (before.TryGetValue(key, out var old) && ConfigPersistence.Equal(old, AppItemDto.FromViewModel(item))) continue;
+            if (before.TryGetValue(key, out var old))
+            {
+                var proposal = AppItemDto.FromViewModel(item);
+                proposal.LaunchCount = old.LaunchCount;
+                if (ConfigPersistence.Equal(old, proposal)) continue;
+            }
             int index = current.FindIndex(x => keyOf(x).Equals(key, StringComparison.OrdinalIgnoreCase));
-            if (index >= 0) current[index] = item;
+            if (index >= 0)
+            {
+                item.LaunchCount = current[index].LaunchCount;
+                current[index] = item;
+            }
             else if (!before.ContainsKey(key)) current.Add(item);
+        }
+    }
+
+    internal static long? IncrementLaunchCount(string id)
+    {
+        lock (ConfigPersistence.Gate)
+        {
+            FollowStorageMode();
+            using var lease = ConfigPersistence.Enter(CurrentDataPath);
+            if (_blockSaving) throw new DataFileException(ItemsFilePath);
+            var data = ReadItems();
+            var item = data.Items.Find(x => x.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+            if (item == null) return null;
+            long previous = Math.Max(0, item.LaunchCount);
+            if (previous == long.MaxValue) return previous;
+            item.LaunchCount = previous + 1;
+            AtomicFile.Write(ItemsFilePath, ConfigPersistence.Serializer.Serialize(data));
+            _itemsData = data;
+            _itemsInvalid = false;
+            LogService.Write("Launch", $"Launch count saved id={id} count={item.LaunchCount}");
+            return item.LaunchCount;
         }
     }
 
@@ -481,7 +511,13 @@ public static partial class ConfigService
         {
             FollowStorageMode();
             if (_blockSaving) return;
-            try { _itemsData = ReadItems(); _itemsInvalid = false; if (!_settingsInvalid) LoadError = null; }
+            try
+            {
+                using var lease = ConfigPersistence.Enter(CurrentDataPath);
+                _itemsData = ReadItems();
+                _itemsInvalid = false;
+                if (!_settingsInvalid) LoadError = null;
+            }
             catch (Exception ex) { _itemsInvalid = true; LoadError = ex.Message; LogService.Write("Config", "Items reload failed; original file preserved", ex); }
         }
     }
@@ -492,7 +528,6 @@ public static partial class ConfigService
         var dtos = _itemsData?.Items ?? [];
         LogService.Write("Config", $"LoadItems count={dtos.Count}");
         var items = dtos.Select(dto => dto.ToViewModel(FixedCachePath)).ToList();
-        LaunchCountCache.Populate(items);
         for (int i = 0; i < items.Count; i++)
         {
             items[i].SortOrder = i;
@@ -506,7 +541,6 @@ public static partial class ConfigService
         var dtos = _itemsData?.RecycleBinItems ?? [];
         LogService.Write("Config", $"LoadRecycleBinItems count={dtos.Count}");
         var items = dtos.Select(dto => dto.ToViewModel(FixedCachePath)).ToList();
-        LaunchCountCache.Populate(items);
         for (int i = 0; i < items.Count; i++)
         {
             items[i].SortOrder = i;

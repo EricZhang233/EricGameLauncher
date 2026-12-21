@@ -17,9 +17,7 @@ $installerName = $metadata.ReleaseInstallerFileName
 $installerPath = Join-Path $packageRoot $installerName
 if (-not (Test-Path -LiteralPath $installerPath -PathType Leaf)) { throw "Build did not create $installerName." }
 Assert-EglReleaseInstaller -InstallerPath $installerPath -Version $version
-$digest = (Get-FileHash -LiteralPath $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
-Write-Output "Built $packageName SHA256=$digest"
 Write-Output "Built $installerName SHA256=$((Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash.ToLowerInvariant())"
 if ($env:GITHUB_OUTPUT) {
-    @("version=$version", "package_path=$packagePath", "installer_path=$installerPath", "installer_name=$installerName", "artifact_name=$($metadata.ReleaseArtifactName)", "package_name=$packageName") | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+    @("version=$version", "installer_path=$installerPath", "installer_name=$installerName", "artifact_name=$($metadata.ReleaseArtifactName)") | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 }

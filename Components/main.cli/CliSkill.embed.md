@@ -95,7 +95,7 @@ Updates and repairs take an exclusive installation-directory lock before recover
 
 ## Settings keys
 
-LaunchCount is runtime data hydrated from an independent ID-to-count JSON cache under the application cache directory, scoped by configuration directory. It is never serialized into items.yaml. Successful launches update only this cache; clearing the cache resets counts without changing project configuration. No historical count migration is performed.
+LaunchCount counts successful main launches and is stored as `launchCount` on each entry in `items.yaml`. It travels with the entry through configuration export, import, and the recycle bin. Entries without a saved count start at zero.
 
 `launchMode` (single|double), `closeAfterLaunch` (true|false), `quickStart` (true|false), `iconSize` (32-512), `updateChannel` (stable|latest), `githubToken`, `appIconPath`, `appTitle`, `lang` (Zh-CN|EN), `storageMode` (system|portable), `windowX`, `windowY`, `windowWidth`, `windowHeight`.
 

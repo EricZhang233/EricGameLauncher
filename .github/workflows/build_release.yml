@@ -11,8 +11,6 @@ on:
         value: ${{ jobs.build.outputs.version }}
       artifact_name:
         value: ${{ jobs.build.outputs.artifact_name }}
-      package_name:
-        value: ${{ jobs.build.outputs.package_name }}
       installer_name:
         value: ${{ jobs.build.outputs.installer_name }}
   workflow_dispatch:
@@ -33,7 +31,6 @@ jobs:
     outputs:
       version: ${{ steps.package.outputs.version }}
       artifact_name: ${{ steps.package.outputs.artifact_name }}
-      package_name: ${{ steps.package.outputs.package_name }}
       installer_name: ${{ steps.package.outputs.installer_name }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -51,13 +48,11 @@ jobs:
         run: |
           $packageDirectory = Join-Path $env:RUNNER_TEMP ('EGL.Release.' + [guid]::NewGuid().ToString('N'))
           ./.github/scripts/build-release.ps1 -Tag $env:RELEASE_TAG -PackageDirectory $packageDirectory
-      - name: Store freshly built release package
+      - name: Store freshly built Setup
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: ${{ steps.package.outputs.artifact_name }}
-          path: |
-            ${{ steps.package.outputs.package_path }}
-            ${{ steps.package.outputs.installer_path }}
+          path: ${{ steps.package.outputs.installer_path }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

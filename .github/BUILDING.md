@@ -8,9 +8,9 @@
 
 本地与 CI 均从 `global.json` 选择 .NET SDK，由主项目决定 win-x64 以及外部 .NET 10 Runtime 和 Windows App SDK 1.8 运行时依赖，不再要求 Desktop Runtime。Windows App SDK 原生运行时和多语言资源不随包分发。Release 打包策略与版本在项目中定义；CI 只指定 Release 配置、审查要求和隔离产物目录。构建警告及 NuGet 审查警告作为失败处理。
 
-本地测试需要匹配的 Windows App Runtime；必要时手动使用 `Test/Scripts/prepare-runtime.ps1` 安装官方签名运行时。运行时不进入发布 ZIP。
+本地测试需要匹配的 Windows App Runtime；必要时手动使用 `Test/Scripts/prepare-runtime.ps1` 安装官方签名运行时。运行时不随 Setup 分发。
 
-CI 将兼容 ZIP 与 Setup EXE 生成在同一个运行器临时目录。校验后，同次运行的 Artifact 会上传到对应 Release。两个附件均上传成功后，工作流将标签中 `.releasenote.md` 的第一行写入 Release 标题，从第二行开始写入正文。
+CI 在运行器临时目录构建并校验 Setup EXE。ZIP 仅用作构建载荷。本次运行的 Artifact 只包含 Setup EXE，发布工作流将它上传到对应 Release 后，再将标签中 `.releasenote.md` 的第一行写入 Release 标题，从第二行开始写入正文。
 
 自动转正要求预发布已满 48 小时，该标签发布流程成功，附件齐全，标题和正文均无 `[no-release]`，且没有开放的 `block-release` Issue。
 
@@ -36,7 +36,7 @@ pwsh.exe -File .github/scripts/build-release.ps1 -Tag v1.2.4 -PackageDirectory C
 
 `Directory.Build.props` 统一派生版本属性，`Directory.Build.targets` 供主程序与 CLI 共用 SDK 资产筛选及 Release 启动配置内嵌目标，其余构建、资源输出和公共清理目标集中在 `EricGameLauncher.csproj`，不另设 Build 目录。`.github/scripts/ReleaseTools.psm1` 提供统一的目录/ZIP 发布检查，供本地构建、正式发布及测试共用；检查必要的程序集，拒绝外部 JSON/PRI、私有配置、缓存、日志及散装 XBF/XAML。公共清理目标供 clean、Release 收尾和测试失败收尾共用。
 
-已移除 Validate 工作流及其手动、可复用入口。自动晋升只接受目标提交最新的 Release 全流程已完成且成功；失败、排队、运行中或失败重跑均不回退到更早成功记录，本地测试成功也不能代替发行构建和上传成功。1.4.0 起还要求对应版本的 ZIP 与 Setup EXE 两个附件均存在且非空；旧版本保留 ZIP 单包检查，缺包、空包或其他版本的安装包均不能代替本版本所需附件。
+已移除 Validate 工作流及其手动、可复用入口。自动晋升只接受目标提交最新的 Release 全流程已完成且成功；失败、排队、运行中或失败重跑均不回退到更早成功记录，本地测试成功也不能代替发行构建和上传成功。自 v1.4.1 起只要求同版本的 Setup EXE，且文件必须非空。v1.4.0 系列沿用 ZIP 与 Setup EXE 双附件规则，更早的版本沿用 ZIP 单附件规则。
 
 test 是独立流程，唯一入口是在仓库根目录运行 `dotnet test`，一次执行依赖审查、Core、集成、发布契约、隔离 Release 包和窗口启停检查。不需要分区参数或其他命令。普通 build/run 不自动触发测试，测试成功不自动提交或推送。推送前单独完成测试，失败则停止后续推送，内容变化后重新测试。测试包仅存于临时目录，不作为正式发行包。详见 [Test](../Test/README.md)。
 

@@ -19,43 +19,31 @@ announcements:
     visible: false # bool (true | false)
   # 示例公告结束
 
-  - id: "update-carrier-transition-140"
+  - id: "setup-only-migration-141"
     title_zh: |
-      重要：更新包格式调整与数据存储说明
+      v1.4.1 升级与数据迁移指南
     title_en: |
-      Important: Update Package Format and Data Storage Changes
+      v1.4.1 Upgrade and Data Migration Guide
     body_zh: |
-      从 1.4.0 开始，EricGameLauncher 的更新包将以 EXE 为主要载体，统一支持安装与解压两种使用方式，同时在过渡期内继续提供 ZIP 兼容包。
+      从 v1.4.1 起只提供 Setup EXE，停止提供便携 ZIP 程序包。请前往 GitHub Releases 下载新版 Setup，退出旧版启动器后再运行。
 
-      一、更新兼容安排
-      1.4.0 仍兼容现有更新系统，可通过启动器内置更新功能正常升级，无需手动安装。接下来的几个版本将继续提供 ZIP 兼容包，供旧版更新系统使用，请及时更新。
-      正式移除 ZIP 兼容支持时，我们会另行发布公告，说明受影响的版本和后续升级方式。
+      一、已安装的版本
+      在 Setup 中选择「升级」，沿用原安装目录。新版首次启动时，若新位置尚无可用配置，会尝试从旧的系统数据目录接续设置、游戏库和图标。
 
-      二、安装模式与便携模式
-      安装模式：数据固定保存在 %ProgramData%\eric\EricGameLauncher，不再支持切换为便携数据模式。
-      便携部署：现有便携版通过启动器正常更新后，仍会沿用原有的部署方式和数据存储模式。更新包改为 EXE，不会自动将便携版转换为安装版。
-      如果计划改用安装模式，请先在现有便携版程序中将存储模式切换为“系统模式”，确认数据迁移完成后，再使用安装器进行安装或升级。
-      如果希望继续便携使用，可在安装器首页选择“解压”，并将解压路径设为原便携版的程序目录。
-
-      三、关于数据与手动升级
-      如果跳过了兼容版本升级期或手动运行了安装器想切换为系统安装，请在升级前将旧版数据存储改为系统模式，并确认数据迁移完成。升级后若发现配置、物品或图标丢失，请先检查存储模式和数据位置，读取不同目录并不意味着原有数据丢失。
+      二、便携版或旧版解压程序
+      继续便携使用时，在 Setup 首页选择「解压」并选取新的可写目录。改用安装版时，在 Setup 中选择「安装」。
+      启动新版后，在「设置 → 数据 → 导入 / 导出」中选择「旧版程序导入」，选中已退出的旧程序目录，核对来源后再确认导入。有本地 Data 时优先使用，否则查找旧版系统数据。导入成功后，选中的旧程序目录会移到回收站，请先备份其中需要保留的其他文件。
     body_en: |
-      Starting with 1.4.0, EXE will become the primary format for EricGameLauncher update packages, supporting both installation and extraction for portable use. Compatible ZIP packages will remain available during the transition.
+      Starting with v1.4.1, Setup EXE is the only application download. Portable ZIP packages are discontinued. Download the new Setup from GitHub Releases and close the old launcher before running it.
 
-      Part 1: Update compatibility during the transition
-      Version 1.4.0 remains compatible with the existing updater and can be installed through the launcher's built-in update feature without manual installation. We will continue providing compatible ZIP packages for older updaters over the next several releases. Please keep your launcher up to date.
-      We will publish a separate announcement before removing ZIP compatibility, explaining which versions are affected and how to upgrade.
+      1. Installed copies
+      Choose Upgrade in Setup to keep your existing installation folder. On first launch, if the new data location has no usable configuration, the launcher will try to recover your settings, game library, and icons from the previous system data location.
 
-      Part 2: Installed and portable deployments
-      Installed deployments: Data is stored in the fixed system directory %ProgramData%\eric\EricGameLauncher. Switching to portable data storage is no longer supported.
-      Portable deployments: Updating an existing portable copy through the launcher preserves its deployment type and data storage mode. An EXE update package does not automatically convert a portable copy into an installed application.
-      To switch to an installed deployment, first select System storage mode in your existing portable copy and confirm that data migration has completed. Then use the installer to install or upgrade the application.
-      To continue using a portable copy, select Extract on the installer's home page and choose your existing portable application directory as the destination.
-
-      Part 3: Data and manual upgrades
-      If you miss the compatibility transition window, or choose to switch to an installed deployment by running the installer manually, first set the data storage mode in your old version to System and confirm that migration has completed before upgrading. If your settings, items or icons appear to be missing afterward, check the storage mode and data location first. Reading from a different directory does not mean your original data has been lost.
-    time: "2026-11-08T10:54:00Z"
-    position: normal
+      2. Portable or extracted copies
+      To keep using a portable copy, choose Extract in Setup and select a new writable folder. To switch to an installed copy, choose Install.
+      Open the new launcher, go to Settings → Data → Import / Export, select Import from an older copy, and choose the old program folder after closing the old launcher. Review the source before confirming. The launcher checks the local Data folder first, then the previous system data location. After a successful import, the selected old program folder is moved to the Recycle Bin. Back up any other files you want to keep from that folder first.
+    time: "2026-12-21T14:46:47Z"
+    position: top
     visible: true
 
   - id: "welcome-1"
@@ -106,9 +94,9 @@ announcements:
     title_en: |
       Versions No Longer Maintained
     body_zh: |
-      v1.3.1 及更早版本：已停止维护，不再提供功能更新和问题修复，建议及时通过启动器内置更新功能升级至新版本。
+      v1.3.1 及更早版本已停止维护。请从 GitHub Releases 下载新版 Setup，并参照升级与数据迁移指南操作。
     body_en: |
-      v1.3.1 and earlier: No longer maintained and will receive no further feature updates or bug fixes. Please upgrade to a newer release through the launcher's built-in updater.
+      v1.3.1 and earlier are no longer maintained. Download the new Setup from GitHub Releases and follow the upgrade and data migration guide.
     time: "2026-11-08T10:54:00Z"
     position: bottom
     visible: true
