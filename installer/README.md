@@ -42,7 +42,7 @@ pwsh -NoProfile -File .\installer\build-setup.ps1 -Config .\installer\installer.
 
 正式构建会检查主程序、`companionExecutables` 和 `requiredPayloadFiles` 是否存在。载荷命中 `excludedPayloadPatterns` 时构建失败，可先在应用的打包步骤清理匹配项。载荷上限为 100,000 个 ZIP 条目、单文件 4 GiB、解压后总计 8 GiB。
 
-Setup 使用 Windows 压缩 API 解包。构建脚本会校验 YamlDotNet 依赖包的摘要。离线构建时，将 `yamldotnet.18.1.0.nupkg` 放在 NuGet 缓存下的 `yamldotnet\18.1.0\` 中。缓存根目录取 `$env:NUGET_PACKAGES`，默认是用户目录下的 `.nuget\packages\`。YamlDotNet 只在构建时解析配置。[YamlDotNet 18.1.0](https://www.nuget.org/packages/YamlDotNet/18.1.0)
+Setup 使用 Windows 压缩 API 解包。构建脚本会校验 YamlDotNet 依赖包的摘要。离线构建时，将 `yamldotnet.18.1.2.nupkg` 放在 NuGet 缓存下的 `yamldotnet\18.1.2\` 中。缓存根目录取 `$env:NUGET_PACKAGES`，默认是用户目录下的 `.nuget\packages\`。YamlDotNet 只在构建时解析配置。[YamlDotNet 18.1.2](https://www.nuget.org/packages/YamlDotNet/18.1.2)
 
 构建签名需要 Windows SDK 的 SignTool 和可访问的证书私钥。构建会把签名证书的 SHA-256 指纹加入安装器的信任列表。用 `trustedPublisherSha256` 指定额外的证书时，每项填写 64 个十六进制字符。Setup 请求自动提权前会检查签名和证书指纹。测试未签名的整机安装包时，从已提升权限的终端启动。
 

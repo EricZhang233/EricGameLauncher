@@ -163,7 +163,7 @@ function Get-PathParts([string]$RelativePath) {
 
 function Import-InstallerYaml {
     if ('YamlDotNet.Serialization.DeserializerBuilder' -as [type]) { return }
-    $version = '18.1.0'
+    $version = '18.1.2'
     $cache = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else {
         Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget/packages'
     }
@@ -175,7 +175,7 @@ function Import-InstallerYaml {
             $package = $temporary
             Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/yamldotnet/$version/yamldotnet.$version.nupkg" -OutFile $package -TimeoutSec 60
         }
-        if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne '59FFE65ADE67AD9D886267F877B634A450363CB81B94E19DB9CA4C36461416F6') {
+        if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne '96EAEBF79675B8A13E6C4ADD85E1FA1E327ADAE950ACEEDCC008FD46D70D33CF') {
             throw 'YamlDotNet package integrity check failed.'
         }
         $zip = [IO.Compression.ZipFile]::OpenRead($package)

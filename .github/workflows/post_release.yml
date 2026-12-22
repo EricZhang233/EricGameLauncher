@@ -20,7 +20,7 @@ jobs:
       contents: write
     steps:
       - name: Show release preparation message
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         with:
           script: |
             const {owner, repo} = context.repo;
@@ -42,17 +42,17 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: refs/tags/${{ github.event.release.tag_name }}
           persist-credentials: false
       - name: Download this run's Setup
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: ${{ needs.build.outputs.artifact_name }}
           path: ${{ runner.temp }}/egl-release-package
       - name: Upload Setup to matching Release
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         env:
           INSTALLER_PATH: ${{ runner.temp }}/egl-release-package/${{ needs.build.outputs.installer_name }}
         with:
@@ -84,12 +84,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: refs/tags/${{ github.event.release.tag_name }}
           persist-credentials: false
       - name: Publish final release notes after asset upload
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         with:
           script: |
             const {owner, repo} = context.repo;
@@ -113,7 +113,7 @@ jobs:
       contents: write
     steps:
       - name: Return failed release to draft
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         with:
           script: |
             const {owner, repo} = context.repo;

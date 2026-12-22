@@ -42,7 +42,7 @@ Relative build arguments are resolved from the working directory. `-PayloadPath`
 
 Setup builds check that the main executable, `companionExecutables`, and `requiredPayloadFiles` exist. A match in `excludedPayloadPatterns` stops the build. Remove matching files during the host's packaging step. Payload limits are 100,000 ZIP entries, 4 GiB per file, and 8 GiB total after extraction.
 
-Setup extracts payloads with the Windows Compression API. The build script checks the digest of its YamlDotNet dependency. For offline builds, place `yamldotnet.18.1.0.nupkg` in `yamldotnet\18.1.0` under the NuGet cache. The cache root comes from `$env:NUGET_PACKAGES` and defaults to `.nuget\packages` in the user's profile. YamlDotNet parses configuration at build time. [YamlDotNet 18.1.0](https://www.nuget.org/packages/YamlDotNet/18.1.0)
+Setup extracts payloads with the Windows Compression API. The build script checks the digest of its YamlDotNet dependency. For offline builds, place `yamldotnet.18.1.2.nupkg` in `yamldotnet\18.1.2` under the NuGet cache. The cache root comes from `$env:NUGET_PACKAGES` and defaults to `.nuget\packages` in the user's profile. YamlDotNet parses configuration at build time. [YamlDotNet 18.1.2](https://www.nuget.org/packages/YamlDotNet/18.1.2)
 
 Signing requires the Windows SDK's SignTool and access to the certificate's private key. The signing certificate's SHA-256 fingerprint is added to the installer's trust list. Supply 64 hexadecimal characters for each additional fingerprint in `trustedPublisherSha256`. Setup checks the signature and certificate fingerprint before requesting elevation. Run an unsigned machine-wide test build from an already elevated terminal.
 
