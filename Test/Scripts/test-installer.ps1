@@ -37,7 +37,7 @@ function Package([string]$Name, [string[]]$Entries) {
 }
 try {
     $esiSource = Join-Path $root 'esi'
-    & "$repo/installer/bootstrap.ps1" -FetchDirectory $esiSource
+    & "$repo/installer/installer.ps1" -FetchDirectory $esiSource
     Import-Module "$esiSource/Configuration.psm1" -Force
     $profile = Read-InstallerConfig "$repo/installer/installer.yaml"
     Check ("v$($profile.EngineVersion)" -ceq $profile.Settings.esiVersion) 'installer engine matches the configured ESI release'
