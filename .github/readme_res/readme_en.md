@@ -358,7 +358,7 @@ An unpinned game can still appear among frequent items based on its launch count
 We welcome contributions of any kind — bug reports, documentation improvements or code (PRs).
 
 *   Found a problem or have an idea? Open an [Issue](https://github.com/EricZhang233/EricGameLauncher/issues) with reproduction steps and it will be handled faster.
-*   Want to get involved in development? Use the repository’s .NET 10 SDK on Windows and build `EricGameLauncher.csproj`. Run `dotnet test` for the full local suite. GitHub workflows build release packages. See the [repository guidelines](../../agent.md), [test guide](../../Test/README.md) and [build guide](../BUILDING.md).
+*   Want to get involved in development? Use the repository’s .NET 10 SDK on Windows and build `EricGameLauncher.csproj`. Run `dotnet test` for the full local suite. GitHub workflows build release packages. See the [repository guidelines](../../agents.md), [test guide](../../Test/README.md) and [build guide](../BUILDING.md).
 
 If you find this project helpful, please give it a heart-felt ⭐️ **Star**!
 

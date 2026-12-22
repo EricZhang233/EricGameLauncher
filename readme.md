@@ -356,7 +356,7 @@ flowchart TB
 我们欢迎任何形式的贡献——无论是提交 Bug、改进文档，还是提交代码（PR）。
 
 *   发现异常或有功能建议？欢迎前往 [Issues](https://github.com/EricZhang233/EricGameLauncher/issues) 反馈，附上复现步骤会更快被处理。
-*   想参与开发？在 Windows 上使用仓库指定的 .NET 10 SDK 构建 `EricGameLauncher.csproj`，完整本地测试入口为 `dotnet test`，发行包由 GitHub 工作流构建。详见[仓库规范](agent.md)、[测试说明](Test/README.md)和[构建说明](.github/BUILDING.md)。
+*   想参与开发？在 Windows 上使用仓库指定的 .NET 10 SDK 构建 `EricGameLauncher.csproj`，完整本地测试入口为 `dotnet test`，发行包由 GitHub 工作流构建。详见[仓库规范](agents.md)、[测试说明](Test/README.md)和[构建说明](.github/BUILDING.md)。
 
 如果您觉得这个项目对您有帮助，请给它由衷的一颗 ⭐️ **Star**！
 
