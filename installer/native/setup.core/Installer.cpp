@@ -580,6 +580,9 @@ void ExtractOnly(const Options& requested, const std::wstring& package) {
         Prepare(root, staging, backup);
         try {
             auto incoming = Extract(options, package, staging);
+            std::erase_if(incoming, [](const auto& name) {
+                return std::ranges::any_of(Prerequisites, [&](const auto& requirement) { return _wcsicmp(name.c_str(), requirement.package) == 0; });
+            });
             Apply(options, root, staging, backup, incoming, {});
         } catch (...) { Cleanup(root, staging, backup, true); throw; }
         Cleanup(root, staging, backup, false);

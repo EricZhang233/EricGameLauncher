@@ -223,8 +223,15 @@ namespace updater.main
                 Console.WriteLine($"[1/4] Downloading update package...");
                 Log($"Download Start url={downloadUrl}");
                 SendProgress("DOWNLOAD 0");
-                using (var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan })
+                if (EricSoftServices.Clients.UpdateClient.IsInstalled
+                    && long.TryParse(GetArgValue(args, "--asset-size"), out long assetSize) && assetSize > 0)
                 {
+                    await EricSoftServices.Clients.UpdateClient.DownloadAsync("EricGameLauncher", new Uri(downloadUrl), assetSize,
+                        expectedDigest, tempZip, percent => SendProgress($"DOWNLOAD {percent:F1}"), operation.Token);
+                }
+                else
+                {
+                    using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
                     client.DefaultRequestHeaders.Add("User-Agent", "EricGameLauncher-Updater");
                     using var fileStream = new FileStream(tempZip, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
                     await UpdateDownload.DownloadAsync(client, downloadUrl, fileStream, percent => SendProgress($"DOWNLOAD {percent:F1}"),

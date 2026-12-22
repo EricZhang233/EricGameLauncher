@@ -788,7 +788,12 @@ public static partial class ConfigService
                 if (!ConfigPersistence.Equal(property.GetValue(_settings), property.GetValue(baseline)))
                     property.SetValue(latest, property.GetValue(_settings));
             }
-            if (_memoryToken != _tokenBaseline || (!string.IsNullOrEmpty(_memoryToken) && !string.IsNullOrEmpty(baseline.GitHubToken) && (baseline.GitHubToken.StartsWith("ghp_") || baseline.GitHubToken.StartsWith("github_pat_"))))
+            if (SharedGitHubCredentials && _memoryToken.Length != 0)
+            {
+                EricSoftServices.Clients.UpdateClient.ReadCredential(_memoryToken);
+                latest.GitHubToken = "";
+            }
+            else if (!SharedGitHubCredentials && (_memoryToken != _tokenBaseline || (!string.IsNullOrEmpty(_memoryToken) && !string.IsNullOrEmpty(baseline.GitHubToken) && (baseline.GitHubToken.StartsWith("ghp_") || baseline.GitHubToken.StartsWith("github_pat_")))))
                 latest.GitHubToken = EncryptToken(_memoryToken);
             string yaml = ConfigPersistence.Serializer.Serialize(latest);
             if (!File.Exists(SettingsFilePath) || File.ReadAllText(SettingsFilePath) != yaml) AtomicFile.Write(SettingsFilePath, yaml);
@@ -878,7 +883,18 @@ public static partial class ConfigService
 
     public static string GitHubToken
     {
-        get => _memoryToken;
+        get
+        {
+            try
+            {
+                return SharedGitHubCredentials ? EricSoftServices.Clients.UpdateClient.ReadCredential(_memoryToken) : _memoryToken;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.ComponentModel.Win32Exception)
+            {
+                LogService.Write("Config", "Shared GitHub token unavailable", ex);
+                return "";
+            }
+        }
         set
         {
             if (!string.Equals(_memoryToken, value, StringComparison.Ordinal))
@@ -889,10 +905,29 @@ public static partial class ConfigService
         }
     }
 
+    private static bool SharedGitHubCredentials => !DebugPaths.IsDebug() && EricSoftServices.Clients.UpdateClient.IsInstalled;
+
+    internal static void RejectGitHubToken(string value)
+    {
+        if (SharedGitHubCredentials)
+        {
+            if (EricSoftServices.Clients.UpdateClient.WriteCredential("", expected: value))
+                LogService.Write("Config", "Shared GitHub token rejected and cleared");
+            return;
+        }
+        if (GitHubToken == value) { GitHubToken = ""; SaveSettings(); }
+    }
+
     public static bool IsSystemMode => CurrentDataPath == SystemBasePath;
 
     public static void SaveGitHubToken(string value)
     {
+        if (SharedGitHubCredentials)
+        {
+            if (!EricSoftServices.Clients.UpdateClient.WriteCredential(value)) throw new InvalidDataException("Invalid GitHub token");
+            LogService.Write("Config", "Shared GitHub token changed");
+            return;
+        }
         lock (ConfigPersistence.Gate)
         {
             string previous = _memoryToken;

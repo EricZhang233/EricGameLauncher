@@ -9,6 +9,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using EricSoftServices.Clients;
 
 namespace EricGameLauncher;
 
@@ -17,6 +18,7 @@ public sealed class UpdateFetchException(string message, Exception? inner = null
 public class UpdateService
 {
     private static HttpClient client;
+    private static bool _useConfiguredTransport;
 
     static UpdateService()
     {
@@ -32,6 +34,7 @@ public class UpdateService
     private static readonly Dictionary<string, (string? ETag, List<ReleaseInfo> Releases)> PageCache = new();
     internal static void ConfigureTransport(HttpMessageHandler handler)
     {
+        _useConfiguredTransport = true;
         client.Dispose();
         client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
         client.DefaultRequestHeaders.Add("User-Agent", "EricGameLauncher-Updater");
@@ -98,10 +101,12 @@ public class UpdateService
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
                 if (!string.IsNullOrEmpty(token)) request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
                 if (PageCache.TryGetValue(cacheKey, out var cached) && cached.ETag != null) request.Headers.TryAddWithoutValidation("If-None-Match", cached.ETag);
-                using var response = await client.SendAsync(request);
+                using var response = !_useConfiguredTransport && UpdateClient.IsInstalled
+                    ? await UpdateClient.ReleasePageAsync("EricGameLauncher", page, token, cached.ETag)
+                    : await client.SendAsync(request);
                 if (response.StatusCode == HttpStatusCode.Unauthorized && !string.IsNullOrEmpty(token))
                 {
-                    if (ConfigService.GitHubToken == token) { ConfigService.GitHubToken = ""; ConfigService.SaveSettings(); }
+                    ConfigService.RejectGitHubToken(token);
                     token = ""; releases.Clear(); page = 0; continue;
                 }
                 List<ReleaseInfo> entries;
@@ -428,6 +433,7 @@ public class UpdateService
             foreach (string argument in new[]
             {
                 installDir, downloadUrl, "--sha256", asset.digest!, "--owner-sid", Installation.InstallRegistration.CurrentUserSid,
+                "--asset-size", asset.size.ToString(CultureInfo.InvariantCulture),
                 "--verification-error", Text.T("Update_VerificationStopped"),
                 "--controller-error", Text.T("Update_ControlLost"),
                 "--failure-close-message", Text.T("Update_UpdaterClosePrompt"),

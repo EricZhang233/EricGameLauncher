@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="..\..\Core\UpdatePackageIntegrity.cs" Link="UpdatePackageIntegrity.cs" />
     <Compile Include="..\..\Core\UpdateDownload.cs" Link="UpdateDownload.cs" />
+    <Compile Include="..\..\Core\EricSoftServicesUpdateClient.cs" Link="EricSoftServicesUpdateClient.cs" />
     <Compile Include="..\..\Core\InstallRegistration.cs" Link="InstallRegistration.cs" />
     <Compile Include="..\updater.cfgver\StoragePaths.cs" Link="StoragePaths.cs" />
     <EmbeddedResource Include="..\updater.cfgver\migration_rules.yaml" LogicalName="EricGameLauncher.MigrationRules.yaml" />
