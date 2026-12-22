@@ -12,10 +12,6 @@ param(
     [string]$SignCertificateThumbprint,
     [string]$TimestampUrl,
     [Parameter(ParameterSetName = 'Setup')]
-    [string]$ExportUninstallerPath,
-    [Parameter(ParameterSetName = 'Setup')]
-    [string]$SignedUninstallerPath,
-    [Parameter(ParameterSetName = 'Setup')]
     [switch]$VerifyRecovery
 )
 
