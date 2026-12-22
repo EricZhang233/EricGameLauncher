@@ -44,8 +44,6 @@ jobs:
         id: package
         shell: pwsh
         env:
-          ERICSOFT_SERVICES_SETUP: ${{ vars.ERICSOFT_SERVICES_SETUP }}
-          ERICSOFT_SERVICES_SETUP_SHA256: ${{ vars.ERICSOFT_SERVICES_SETUP_SHA256 }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           $packageDirectory = Join-Path $env:RUNNER_TEMP ('EGL.Release.' + [guid]::NewGuid().ToString('N'))

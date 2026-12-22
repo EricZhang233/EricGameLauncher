@@ -36,9 +36,11 @@ function Package([string]$Name, [string[]]$Entries) {
     return $path
 }
 try {
-    Import-Module "$repo/installer/Configuration.psm1" -Force
+    $esiSource = Join-Path $root 'esi'
+    & "$repo/installer/bootstrap.ps1" -FetchDirectory $esiSource
+    Import-Module "$esiSource/Configuration.psm1" -Force
     $profile = Read-InstallerConfig "$repo/installer/installer.yaml"
-    Check ($profile.EngineVersion -ceq '1.0.0') 'installer sources report the pinned ESI release'
+    Check ("v$($profile.EngineVersion)" -ceq $profile.Settings.esiVersion) 'installer engine matches the configured ESI release'
     Check ($profile.Icon -eq (Join-Path $repo 'installer/ico.ico')) 'ESI resolves the shared EGL icon'
     Check ($profile.Settings.postInstallMode -ceq 'disabled' -and
         -not $profile.Settings.postInstallExecutable) 'Setup leaves storage migration to application startup'
@@ -46,7 +48,7 @@ try {
     $required = @('EricGameLauncher.exe', 'EricGameLauncher.dll', 'EricGameLauncher.Cli.exe', 'EricGameLauncher.Cli.dll')
     $package = Package 'payload' ($required + 'feature/new.dll')
     $setup = Join-Path $root $metadata.ReleaseInstallerFileName
-    $null = & "$repo/installer/build-setup.ps1" -Config "$repo/installer/installer.yaml" -PayloadPath $package -DestinationPath $setup -VerifyRecovery
+    $null = & "$esiSource/build-setup.ps1" -Config "$repo/installer/installer.yaml" -PayloadPath $package -DestinationPath $setup -VerifyRecovery
 
     $managed = $true
     try { [Reflection.AssemblyName]::GetAssemblyName($setup) | Out-Null } catch [BadImageFormatException] { $managed = $false }
