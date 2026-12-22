@@ -1,0 +1,46 @@
+NOCLAUDE LICENSE
+Version 1.0
+
+TERMS AND CONDITIONS
+
+1. Definitions
+
+"Repository Material" means all information contained in this repository
+or made available through its associated project pages, whether public
+or private. It includes source code, documentation, assets, build
+artifacts, commit history, issues, pull requests, discussions, releases,
+and metadata, as well as copies, extracts, and data derived from them.
+
+"Claude" means any version of Anthropic's Claude models and any product,
+service, API, or agent that provides or uses those models, including
+Claude Code.
+
+2. Access and Use
+
+Subject to Section 3, no permission is granted to access, read, browse,
+crawl, scrape, clone, download, copy, cache, index, retain, analyze,
+process, or otherwise use Repository Material for or through Claude,
+for any purpose. This prohibition applies to direct and indirect access,
+including access through a mirror, dataset, search result, prompt,
+attachment, connector, or intermediary. It also applies to any person
+or system acting on behalf of Claude or Anthropic in connection with
+Claude, or supplying Repository Material for use by Claude.
+
+Prohibited uses include pretraining, training, fine-tuning, model
+distillation, generation of training data for teacher or student models,
+evaluation, benchmarking, model improvement, embedding generation,
+retrieval-augmented generation, inference, code review, and content
+generation. The prohibition applies even if access occurs only once and
+no Repository Material is retained.
+
+3. Scope and Existing Rights
+
+The repository publisher expressly objects to the activities described
+in Section 2 and withholds consent to the extent the publisher has the
+legal authority to do so. This document grants no rights. Rights already
+granted under the GNU General Public License, the MIT License, or
+another applicable license may be exercised under their existing terms.
+Third-party materials remain governed by their applicable terms. Rights
+and exceptions under applicable law remain available.
+
+END OF TERMS AND CONDITIONS
