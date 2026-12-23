@@ -47,7 +47,7 @@
 
   <!-- 强制预编译并发布 MainUpdater 影子组件 -->
   <ItemGroup>
-    <_MainUpdaterSource Include="Components\updater.main\*.cs;Components\updater.main\*.csproj;Components\updater.cfgver\StoragePaths.cs;Components\updater.cfgver\migration_rules.yaml;Core\UpdatePackageIntegrity.cs;Core\UpdateDownload.cs;Core\InstallRegistration.cs;Core\EricSoftServicesUpdateClient.cs" />
+    <_MainUpdaterSource Include="Components\updater.main\*.cs;Components\updater.main\*.csproj;Components\updater.cfgver\StoragePaths.cs;Components\updater.cfgver\migration_rules.yaml;Core\UpdatePackageIntegrity.cs;Core\UpdateDownload.cs;Core\InstallRegistration.cs" />
     <_CfgUpdaterSource Include="Components\updater.cfgver\*.cs;Components\updater.cfgver\*.csproj;Components\updater.cfgver\*.yaml" />
   </ItemGroup>
   <Target Name="BuildMainUpdater" BeforeTargets="BeforeBuild" Inputs="@(_MainUpdaterSource);Directory.Build.props;Version.cs" Outputs="Components\updater.main\bin\$(Configuration)\net10.0\win-x64\publish\updater.main.dll;Components\updater.main\bin\$(Configuration)\net10.0\win-x64\publish\updater.main.runtimeconfig.json;Components\updater.main\bin\$(Configuration)\net10.0\win-x64\publish\updater.main.exe;Components\updater.main\bin\$(Configuration)\net10.0\win-x64\publish\updater.main.deps.json;Components\updater.main\bin\$(Configuration)\net10.0\win-x64\publish\YamlDotNet.dll">
