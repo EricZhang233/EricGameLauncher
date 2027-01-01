@@ -88,19 +88,19 @@ announcements:
     position: top
     visible: false
 
-- id: "epic-need-fix-270101"
-  title_zh: |
-    Epic 更新后游戏自动扫描异常说明
-  title_en: |
-    Epic Game Scanning Issue After the Launcher Update
-  body_zh: |
-    Epic Games Launcher 最近的更新调整了安装配置和游戏库数据库的存储位置，导致 EricGameLauncher 无法识别新版 Epic 的安装位置。
-    受此影响，自动扫描暂时无法发现 Epic 平台的游戏，点击 Epic 平台入口时也会提示未找到。其他平台的扫描不受影响，已添加的 Epic 游戏仍可正常启动。
-    我们计划在接下来的几个版本中完成适配并修复此问题。
-  body_en: |
-    A recent Epic Games Launcher update changed the locations of its installation configuration and game library database. As a result, EricGameLauncher cannot currently detect newer installations of Epic Games Launcher.
-    Automatic scans temporarily cannot find Epic games, and selecting the Epic platform entry may show a "not found" message. Scanning for other platforms is unaffected, and Epic games already in your library can still be launched normally.
-    We plan to support the new locations and resolve this issue in the next few releases.
-  time: "2027-01-01T00:00:00Z"
-  position: normal
-  visible: true
+  - id: "epic-need-fix-270101"
+    title_zh: |
+      Epic 更新后游戏自动扫描异常说明
+    title_en: |
+      Epic Game Scanning Issue After the Launcher Update
+    body_zh: |
+      Epic Games Launcher 最近的更新调整了安装配置和游戏库数据库的存储位置，导致 EricGameLauncher 无法识别新版 Epic 的安装位置。
+      受此影响，自动扫描暂时无法发现 Epic 平台的游戏，点击 Epic 平台入口时也会提示未找到。其他平台的扫描不受影响，已添加的 Epic 游戏仍可正常启动。
+      我们计划在接下来的几个版本中完成适配并修复此问题。
+    body_en: |
+      A recent Epic Games Launcher update changed the locations of its installation configuration and game library database. As a result, EricGameLauncher cannot currently detect newer installations of Epic Games Launcher.
+      Automatic scans temporarily cannot find Epic games, and selecting the Epic platform entry may show a "not found" message. Scanning for other platforms is unaffected, and Epic games already in your library can still be launched normally.
+      We plan to support the new locations and resolve this issue in the next few releases.
+    time: "2027-01-01T00:00:00Z"
+    position: normal
+    visible: true
