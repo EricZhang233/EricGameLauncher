@@ -6,6 +6,40 @@ internal static class RemainingFeatures
 {
     internal static async Task RunAsync(Action<bool, string> check, Func<string[], Task<(int Code, string Output, string Error)>> cli, string root)
     {
+        await PlatformContractFeatures.RunAsync(check);
+        var platformList = await cli(["platforms", "--list", "--json"]);
+        check(platformList.Code == 0 && PlatformPlugins.All.All(p => platformList.Output.Contains(p.Option)),
+            "Platform settings list includes every registration");
+        var invalidTimeout = await cli(["platforms", "--set", "steam.timeout=0"]);
+        check(invalidTimeout.Code != 0, "Platform settings reject invalid timeouts");
+        var googlePlugin = PlatformPlugins.Find("Google Play Games")!;
+        var migrated = googlePlugin.Contract.Normalize(googlePlugin, new PlatformSettings
+        {
+            TimeoutSeconds = 45,
+            Options = new() { ["shortcuts"] = "false" }
+        });
+        check(migrated.Enabled && migrated.TimeoutSeconds == 45 && !migrated.Options.ContainsKey("shortcuts"),
+            "Google Play Games discards the retired option while preserving general settings");
+        var platformHelp = await cli(["scan", "--help"]);
+        var platformSkill = await cli(["skill"]);
+        check(platformHelp.Code == 0 && platformSkill.Code == 0 &&
+            !platformHelp.Output.Contains("{platformOptions}") && !platformSkill.Output.Contains("{platformOptions}"),
+            "Platform options expand in both CLI guides");
+        var implementations = typeof(PlatformPlugin).Assembly.GetTypes()
+            .Where(type => !type.IsAbstract && typeof(PlatformPlugin).IsAssignableFrom(type)).ToHashSet();
+        check(implementations.SetEquals(PlatformPlugins.All.Select(plugin => plugin.GetType())),
+            "Every built-in platform implementation declares its registration");
+        foreach (var plugin in PlatformPlugins.All)
+        {
+            bool scanner = plugin.Supports(PlatformCapabilities.Scan);
+            check(PlatformPlugins.Find(plugin.Name) == plugin && PlatformScan.Platforms.Contains(plugin.Name) == scanner &&
+                (!scanner || platformHelp.Output.Contains("--" + plugin.Option) && platformSkill.Output.Contains("--" + plugin.Option)),
+                $"Platform discovery and CLI integration for {plugin.Name}");
+            var candidate = new ScannedGame { Title = "Fixture", ExePath = "fixture://game" };
+            plugin.PrepareGames([candidate]);
+            check(candidate.PlatformBadge == plugin.Name, $"Scanner assigns the registered name for {plugin.Name}");
+        }
+
         var item = ItemService.CreateItem("Remaining original", "remaining-fixture://launch");
         ItemService.AddItem(item);
         foreach (string[] invalid in new string[][]
@@ -98,6 +132,11 @@ internal static class RemainingFeatures
         check(ScanService.Classify([game], [other]).newGames.Count == 1 && ScanService.Classify([game], [valid]).existingGames.Count == 1, "Remaining classification uses ID rather than title");
         var result = await PlatformScan.RunAsync(["Steam"], scan: _ => Task.FromResult(new List<ScannedGame> { game }));
         check(ScanService.FindInvalidGames([valid, other, local, ItemService.CreateItem("Epic", "com.epicgames.launcher://apps/missing", platform: "Epic Games")], result).Single().ExePath == other.ExePath, "Remaining selected platform invalidation excludes local and unscanned platforms");
+        var missingIdentity = ItemService.CreateItem("Unknown", "steam://unknown", platform: "Steam");
+        check(ScanService.Validate(missingIdentity, result) == GameValidity.Unknown &&
+            ScanService.FindUnverifiedGames([missingIdentity], result).Count == 1, "Unrecognized launch targets stay unverified");
+        check(PlatformService.Matches(game, PlatformScan.Identity(game.ExePath),
+            new HashSet<string> { PlatformScan.Identity(valid.ExePath) }, [valid]), "Import matches alternate Steam launch forms");
         var failed = await PlatformScan.RunAsync(["Steam"], scan: _ => throw new IOException("offline library"));
         check(failed.Failures.ContainsKey("Steam") && failed.Completed.Count == 0 && ScanService.FindInvalidGames([other], failed).Count == 0, "Remaining incomplete scan never proves absence");
         var mixed = await PlatformScan.RunAsync(scan: platform => platform == "Steam"

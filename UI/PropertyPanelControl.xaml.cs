@@ -777,14 +777,12 @@ public sealed partial class PropertyPanelControl : UserControl
                     PropIcon.Source = null;
                     string? iconPath = null;
 
-                    if (actualPath.Contains("steam://", StringComparison.OrdinalIgnoreCase))
+                    if (GamePlatformHelper.TryResolveExecutable(actualPath, out var executable, shortcut: true))
                     {
-                        string? steamExePath = SteamHelper.GetExecutableFromSteamUrl(actualPath);
-                        if (!string.IsNullOrEmpty(steamExePath) && File.Exists(steamExePath))
+                        if (!string.IsNullOrEmpty(executable) && File.Exists(executable))
                         {
-                            LogService.Write("UI", $"OnShortcutMenuItemClick extracting icon from steamExePath={steamExePath}");
-                        iconPath = await GetDraftIconAsync(steamExePath);
-                            LogService.Write("UI", $"OnShortcutMenuItemClick steam iconPath={iconPath}");
+                            LogService.Write("UI", $"Extracting platform icon from {executable}");
+                            iconPath = await GetDraftIconAsync(executable);
                         }
                     }
                     else
@@ -935,14 +933,12 @@ public sealed partial class PropertyPanelControl : UserControl
                         PropIcon.Source = null;
                         string? iconPath = null;
 
-                        if (actualPath.Contains("steam://", StringComparison.OrdinalIgnoreCase))
+                        if (GamePlatformHelper.TryResolveExecutable(actualPath, out var executable, shortcut: true))
                         {
-                            string? steamExePath = SteamHelper.GetExecutableFromSteamUrl(actualPath);
-                            if (!string.IsNullOrEmpty(steamExePath) && File.Exists(steamExePath))
+                            if (!string.IsNullOrEmpty(executable) && File.Exists(executable))
                             {
-                                LogService.Write("UI", $"BrowseFile extracting steam icon from {steamExePath}");
-                                iconPath = await GetDraftIconAsync(steamExePath);
-                                LogService.Write("UI", $"BrowseFile steam iconPath={iconPath}");
+                                LogService.Write("UI", $"Extracting platform icon from {executable}");
+                                iconPath = await GetDraftIconAsync(executable);
                             }
                         }
                         else

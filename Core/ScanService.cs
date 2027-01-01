@@ -2,29 +2,12 @@ namespace EricGameLauncher;
 
 public sealed record ScanActionResult(int Changed, IReadOnlyList<string> CompletedPaths);
 
-public static class ScanService
+public static partial class ScanService
 {
     public static async Task<List<ScannedGame>> ScanAllAsync(CancellationToken cancellationToken = default)
     {
         var result = await PlatformScan.RunAsync(token: cancellationToken);
         return result.Games;
-    }
-
-    public static List<ScannedGame> ScanSteam()
-    {
-        return PlatformScan.TryScanSteam() ?? [];
-    }
-
-    public static List<ScannedGame> ScanEpic()
-    {
-        return PlatformScan.TryScanEpic() ?? [];
-    }
-
-    public static List<ScannedGame> ScanWeGame() => WeGameHelper.GetInstalledGames();
-
-    public static async Task<List<ScannedGame>> ScanXboxAsync()
-    {
-        return await StoreHelper.GetAllInstalledGamesAsync();
     }
 
     public static (List<ScannedGame> newGames, List<ScannedGame> existingGames) Classify(
@@ -35,22 +18,11 @@ public static class ScanService
 
         if (scannedGames == null) return (newGames, existingGames);
 
+        var identities = allItems.Select(item => PlatformScan.Identity(item.ExePath)).ToHashSet(StringComparer.Ordinal);
         foreach (var game in scannedGames)
         {
-            bool exists = false;
-
-            if (game.PlatformBadge == "Xbox")
-            {
-                string gameId = game.ExePath.Replace(LauncherConstants.UwpAppsFolderPrefix, "");
-                exists = allItems.Any(a => !string.IsNullOrEmpty(a.ExePath) &&
-                    a.ExePath.Contains(gameId, StringComparison.OrdinalIgnoreCase));
-            }
-            else
-            {
-                string gameNorm = PlatformScan.Identity(game.ExePath);
-                exists = gameNorm.Length > 0 && allItems.Any(a =>
-                    PlatformScan.Identity(a.ExePath) == gameNorm || WeGameHelper.MatchesLaunchPath(game, a.ExePath));
-            }
+            string gameNorm = PlatformScan.Identity(game.ExePath);
+            bool exists = PlatformService.Matches(game, gameNorm, identities, allItems);
 
             if (exists) existingGames.Add(game);
             else newGames.Add(game);
@@ -59,82 +31,52 @@ public static class ScanService
         return (newGames, existingGames);
     }
 
-    public static List<ScannedGame> FindInvalidGames(
-        List<AppItem> allItems, List<ScannedGame> scannedGames,
-        bool canValidateSteam, bool canValidateEpic)
+    public static (List<ScannedGame> Invalid, List<ScannedGame> Unverified) ValidateGames(List<AppItem> items, PlatformScanResult result)
     {
-        var scope = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Xbox" };
-        if (canValidateSteam) scope.Add("Steam");
-        if (canValidateEpic) scope.Add("Epic Games");
-        return FindInvalidGames(allItems, new(scannedGames, scope, new Dictionary<string, string>(), true));
-    }
-
-    public static List<ScannedGame> FindUnverifiedGames(List<AppItem> allItems, PlatformScanResult result)
-    {
-        var skipped = result.Unavailable.Concat(result.Failures.Keys).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var games = new List<ScannedGame>();
-        foreach (var item in allItems)
-            if (item.PlatformName is string platform && skipped.Contains(platform))
-                games.Add(FromLibraryItem(item, platform));
-        return games;
-    }
-
-    public static List<ScannedGame> FindInvalidGames(List<AppItem> allItems, PlatformScanResult result)
-    {
-        var scannedGames = result.Games;
-        var invalidGames = new List<ScannedGame>();
-
-        foreach (var item in allItems)
+        var invalid = new List<ScannedGame>();
+        var unverified = new List<ScannedGame>();
+        foreach (var item in items)
         {
-            if (IsFileOrDirectoryExists(item.ExePath)) continue;
-
-            string? platformName = item.PlatformName;
-            if (platformName != null && PlatformScan.Platforms.Contains(platformName, StringComparer.OrdinalIgnoreCase) &&
-                !result.CanValidate(platformName)) continue;
-
-            if (platformName == "Steam" || platformName == "Epic Games" || platformName == "Xbox")
-            {
-
-                if (platformName == "Xbox")
-                {
-                    if (!StoreHelper.IsAppInstalled(item.ExePath))
-                        invalidGames.Add(FromLibraryItem(item, platformName));
-                    continue;
-                }
-
-                bool found = scannedGames.Any(game =>
-                    game.PlatformBadge == platformName &&
-                    PlatformScan.Identity(item.ExePath) == PlatformScan.Identity(game.ExePath));
-
-                if (!found)
-                    invalidGames.Add(FromLibraryItem(item, platformName));
-            }
-            else
-            {
-                if (result.IncludeLocal && IsUserLaunchTargetInvalid(item.ExePath))
-                    invalidGames.Add(FromLibraryItem(item, "User"));
-            }
+            var platform = item.PlatformName;
+            var plugin = PlatformPlugins.Find(platform);
+            if (plugin != null && !result.Requested.Contains(plugin.Name) && !result.Completed.Contains(plugin.Name)) continue;
+            if (plugin == null && !result.IncludeLocal) continue;
+            var validity = Validate(item, result);
+            if (validity == GameValidity.Invalid) invalid.Add(FromLibraryItem(item, plugin?.Name ?? "User"));
+            else if (validity == GameValidity.Unknown && plugin != null) unverified.Add(FromLibraryItem(item, plugin.Name));
         }
-
-        return invalidGames;
+        return (invalid, unverified);
     }
 
-    public static bool IsItemStillInvalid(AppItem item, bool canValidateSteam, bool canValidateEpic,
-        HashSet<string> steamInstalledUrls, HashSet<string> epicInstalledUrls)
+    public static List<ScannedGame> FindUnverifiedGames(List<AppItem> items, PlatformScanResult result) =>
+        ValidateGames(items, result).Unverified;
+
+    public static List<ScannedGame> FindInvalidGames(List<AppItem> items, PlatformScanResult result) =>
+        ValidateGames(items, result).Invalid;
+
+    internal static GameValidity Validate(AppItem item, PlatformScanResult result)
     {
-        var exePath = item.ExePath;
-        if (string.IsNullOrWhiteSpace(exePath)) return false;
+        var plugin = PlatformPlugins.Find(item.PlatformName);
+        if (string.IsNullOrWhiteSpace(item.ExePath)) return GameValidity.Unknown;
+        if (plugin == null)
+        {
+            if (!string.IsNullOrEmpty(item.Platform) && !item.Platform.Equals("User", StringComparison.OrdinalIgnoreCase))
+                return GameValidity.Unknown;
+            return result.IncludeLocal ? LocalValidity(item.ExePath) : GameValidity.Unknown;
+        }
+        if (!plugin.Enabled || !plugin.Supports(PlatformCapabilities.Validation) || !result.CanValidate(plugin.Name)) return GameValidity.Unknown;
+        if (IsFileOrDirectoryExists(item.ExePath)) return GameValidity.Valid;
+        return PlatformService.Call(plugin, p => p.Validate(item.ExePath, result.Games, result.IncludeLocal), GameValidity.Unknown);
+    }
 
-        if (item.PlatformName == "Xbox")
-            return !StoreHelper.IsAppInstalled(exePath);
-
-        if (item.PlatformName == "Steam")
-            return canValidateSteam && !steamInstalledUrls.Any(x => PlatformScan.Identity(x) == PlatformScan.Identity(exePath));
-
-        if (item.PlatformName == "Epic Games")
-            return canValidateEpic && !epicInstalledUrls.Any(x => PlatformScan.Identity(x) == PlatformScan.Identity(exePath));
-
-        return IsUserLaunchTargetInvalid(exePath);
+    internal static GameValidity LocalValidity(string path)
+    {
+        try { return IsUserLaunchTargetInvalid(path) ? GameValidity.Invalid : GameValidity.Valid; }
+        catch (Exception ex)
+        {
+            LogService.Write("Scan", "Local validation failed", ex);
+            return GameValidity.Unknown;
+        }
     }
 
     public static bool IsUserLaunchTargetInvalid(string? rawPath)
@@ -143,8 +85,8 @@ public static class ScanService
 
         string path = Environment.ExpandEnvironmentVariables(rawPath.Trim());
 
-        if (path.StartsWith(LauncherConstants.UwpAppsFolderPrefix, StringComparison.OrdinalIgnoreCase))
-            return !StoreHelper.IsAppInstalled(path);
+        foreach (var plugin in PlatformPlugins.Supporting(PlatformCapabilities.Validation))
+            if (PlatformService.Call<bool?>(plugin, p => p.IsLocalTargetInstalled(path), null) is bool installed) return !installed;
 
         if (path.Contains("://", StringComparison.OrdinalIgnoreCase))
             return false;
@@ -177,50 +119,44 @@ public static class ScanService
         return false;
     }
 
-    public static bool CanValidateSteam => !string.IsNullOrEmpty(SteamHelper.DetectSteamPath());
-    public static bool CanValidateEpic => !string.IsNullOrEmpty(EpicGamesHelper.DetectEpicManifestDir());
-
-    public static HashSet<string> GetSteamInstalledUrls()
+    private static async Task<PlatformScanResult> RecheckLibrariesAsync(List<ScannedGame> games, CancellationToken token)
     {
-        return CanValidateSteam
-            ? new HashSet<string>(ScanSteam().Select(x => x.ExePath), StringComparer.OrdinalIgnoreCase)
-            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    }
-
-    public static HashSet<string> GetEpicInstalledUrls()
-    {
-        return CanValidateEpic
-            ? new HashSet<string>(ScanEpic().Select(x => x.ExePath), StringComparer.OrdinalIgnoreCase)
-            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    }
-
-    private static HashSet<string>? RecheckLibrary(List<ScannedGame> games, string platform, Func<List<ScannedGame>?> read)
-    {
-        if (!games.Any(x => x.PlatformBadge == platform)) return null;
-        try
+        var completed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var installed = new List<ScannedGame>();
+        var failures = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in games.Select(game => game.PlatformBadge).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            return read()?.Select(game => game.ExePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var plugin = PlatformPlugins.Find(name);
+            if (plugin == null) continue;
+            try
+            {
+                var library = await PlatformService.ReadAsync(plugin, true, token).ConfigureAwait(false);
+                if (library == null) continue;
+                installed.AddRange(library);
+                completed.Add(plugin.Name);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                failures[name] = PlatformMessages.Error(plugin, PlatformMessages.Classify(ex));
+                LogService.Write("Scan", name + " deletion check failed", ex);
+            }
         }
-        catch (Exception ex)
-        {
-            LogService.Write("Scan", platform + " deletion check failed", ex);
-            return null;
-        }
+        return new(installed, completed, failures, true);
     }
 
     public static int DeleteInvalidGames(List<ScannedGame> games) => DeleteInvalidGamesDetailed(games).Changed;
 
-    public static ScanActionResult DeleteInvalidGamesDetailed(List<ScannedGame> games)
+    public static ScanActionResult DeleteInvalidGamesDetailed(List<ScannedGame> games) =>
+        DeleteInvalidGamesAsync(games, CancellationToken.None).GetAwaiter().GetResult();
+
+    public static async Task<ScanActionResult> DeleteInvalidGamesAsync(List<ScannedGame> games, CancellationToken token)
     {
         using (LogService.StartOperation("Scan", "DeleteInvalidGames"))
         {
             var processedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var steam = RecheckLibrary(games, "Steam", PlatformScan.TryScanSteam);
-            var epic = RecheckLibrary(games, "Epic Games", PlatformScan.TryScanEpic);
-            bool canValidateSteam = steam != null;
-            bool canValidateEpic = epic != null;
-            HashSet<string> steamInstalledUrls = steam ?? [];
-            HashSet<string> epicInstalledUrls = epic ?? [];
+            var validation = await RecheckLibrariesAsync(games, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
             var idsToRemove = new List<string>();
 
             foreach (var game in games)
@@ -230,18 +166,19 @@ public static class ScanService
                 var item = ItemService.FindItem(game.ItemId, null);
                 if (item == null) continue;
 
-                if (!IsItemStillInvalid(item, canValidateSteam, canValidateEpic, steamInstalledUrls, epicInstalledUrls))
+                if (Validate(item, validation) != GameValidity.Invalid)
                     continue;
 
                 idsToRemove.Add(item.Id);
             }
 
+            token.ThrowIfCancellationRequested();
             var removedPaths = new List<string>();
             int removed = ItemService.RemoveItems(idsToRemove, item =>
             {
                 var candidate = games.First(x => x.ItemId == item.Id);
                 if (PlatformScan.Identity(candidate.ExePath) != PlatformScan.Identity(item.ExePath) ||
-                    !IsItemStillInvalid(item, canValidateSteam, canValidateEpic, steamInstalledUrls, epicInstalledUrls)) return false;
+                    Validate(item, validation) != GameValidity.Invalid) return false;
                 removedPaths.Add(candidate.ExePath);
                 return true;
             });

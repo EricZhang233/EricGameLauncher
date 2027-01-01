@@ -20,7 +20,7 @@ Use the CLI when the user wants to control their EricGameLauncher library from a
 8. A failed launch returns an error; it does not mean the game was started.
 9. A corrupt configuration is preserved and writes fail explicitly. Restore its `.bak` or repair it before retrying. Concurrent item modifications are serialized across processes.
 10. Options are checked before configuration writes: valued options require a value, Booleans accept only true/false/1/0, and unknown, repeated or conflicting options fail. An edit requires at least one change option.
-11. Scan selection limits invalid detection to the selected platforms; only all/default scans include local entries. Unavailable or incomplete platform scans do not prove uninstallation. Missing or failed platforms are excluded from invalidation and deletion. Other platforms continue scanning and support automatic actions. JSON `scanStatus` reports requested, completed, unavailable and failed platforms. `--import` cannot be combined with `--invalid` or `--delete-invalid`; this is rejected before scanning in both output formats.
+11. Scan selection limits invalid detection to the selected platforms; only all/default scans include local entries. Unavailable or incomplete platform scans do not prove uninstallation. Missing or failed platforms are excluded from invalidation and deletion. Other platforms continue scanning and support automatic actions. JSON `scanStatus` reports requested, completed, unavailable and failed platforms. Use `FailureCodes` for automation and `Failures` for localized messages. Platform probes expose `ErrorCode` and `Error`. `--import` cannot be combined with `--invalid` or `--delete-invalid`; this is rejected before scanning in both output formats.
 
 ## Commands
 
@@ -40,7 +40,7 @@ For stored items, `--alongside` runs the configured alongside command for this l
 Executable Windows shortcuts imported through the property picker retain their `.lnk` path, including the shortcut's arguments and working directory. Keep the shortcut file available after importing. Bare commands such as `cmd.exe /d /c exit 0` may include arguments and use Windows command lookup. Existing unquoted file paths with spaces are supported, and quoting the executable path makes its boundary explicit. Shell built-ins require an explicit shell command.
 
 Google Play Games shortcut matching accepts mixed-case `id` keys and percent-encoded package IDs. Malformed or unmatched targets leave installed games available. Duplicate matches use a stable URI ordering, retaining the selected shortcut's original launch URI.
-- `platform --id <id> | --title <title>` — launch the platform manager (Steam, Epic, Xbox)
+- `platform --id <id> | --title <title>` — launch the platform manager
 - `add --title <title> --path <path> [--admin] [--icon <path>] [--platform <name>] [--mgr <path>] [--alt <path>] [--alongside <path>]` — add a new item
 - `edit --id <id> [options]` — edit an item; run `edit --help` for all supported fields
 
@@ -48,12 +48,13 @@ Edits retain concurrent changes to other fields. A conflicting change returns an
 - `remove --id <id> | --title <title> [--permanent]` — remove an item (to recycle bin by default)
 - `restore --id <id> | --recycle-id <recycleId> | --title <title> | --all` — restore items from the recycle bin; restore fails if the main list already holds the same path or ID
 - `recycle --list | --mark <id> | --empty | --purge | --clean [--json]` — manage the recycle bin (for `--mark`, an item ID or recycle ID is accepted)
-- `scan [--steam | --epic | --xbox | --google | --wegame | --all] [--classify] [--invalid] [--delete-invalid] [--import] [--json]` — scan for installed games
+- `scan [{platformOptions} | --all] [--classify] [--invalid] [--delete-invalid] [--import] [--json]` — scan for installed games
   `--classify` lists saved entries from missing or failed platforms separately as `unverifiedGames` in JSON. Unselected platforms are excluded.
 - `search <query> [--json]` — search by title, path, pinyin, or pinyin initials
 - `sort --list | --id <id> --move-up | --move-down | --swap-with <id>` — reorder items
 
 Update installation and repair verify the downloaded package against the GitHub asset SHA256 digest before proceeding. A missing or invalid digest, a hash mismatch, or an updater failure returns an error without reporting the update as ready.
+- `platforms [--list | --probe | --set <option>.<key>=<value> | --reset <option>] [--json]` — list built-in adapters, inspect availability and library roots, or configure one adapter. Use the scan flag without leading dashes. Keys include enabled (true/false), timeout (1–3600 seconds, default 120), and adapter options returned by --list. Inspect schema and version in --list --json before editing. Use stable choice values, invariant decimal numbers and semicolon-separated absolute folder paths. Reset replaces the saved settings for one adapter including timeout and enabled. If migration fails, keep the original data until the user explicitly requests a reset. Disabled adapters do not scan or invalidate entries.
 - `settings --list | --get <key> | --set <key>=<value>` — view or modify settings
 - `config --export --path <backup.zip> [--json]` — export settings, library, recycle bin and referenced icons
 - `config --import --path <backup.zip> [--settings] [--items] [--preview | --replace | --merge] [--json]` — preview or import a configuration backup

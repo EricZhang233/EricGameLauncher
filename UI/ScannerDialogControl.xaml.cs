@@ -11,8 +11,9 @@ public sealed partial class ScannerDialogControl : ContentDialog
     private readonly ObservableCollection<ScannedGame> _invalidGames = new();
 
     public Func<IReadOnlyList<ScannedGame>, ScanActionResult>? ImportRequested { get; set; }
-    public Func<IReadOnlyList<ScannedGame>, ScanActionResult>? DeleteInvalidRequested { get; set; }
+    public Func<IReadOnlyList<ScannedGame>, Task<ScanActionResult>>? DeleteInvalidRequested { get; set; }
     public event Action<Exception>? OperationFailed;
+    public event Action? SettingsRequested;
 
     public ScannerDialogControl()
     {
@@ -27,6 +28,8 @@ public sealed partial class ScannerDialogControl : ContentDialog
     public void ApplyLocalization()
     {
         ScannerDialogTitle.Text = Text.T("Scanner_Title");
+        ToolTipService.SetToolTip(ScannerSettingsBtn, Text.T("Platform_Title"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ScannerSettingsBtn, Text.T("Platform_Title"));
         ToolTipService.SetToolTip(ScannerDialogCloseBtn, Text.T("Property_Close"));
         ScannerImportSelectedBtn.Content = Text.T("Scanner_ImportSelected");
         ScannerNewSelectAllBtn.Content = IsAllSelected(ScannerNewGamesList) ? Text.T("Scanner_DeselectAll") : Text.T("Scanner_SelectAll");
@@ -34,7 +37,7 @@ public sealed partial class ScannerDialogControl : ContentDialog
         ScannerUnverifiedSelectAllBtn.Content = Text.T("Scanner_SelectAll");
         ScannerUnverifiedDeselectAllBtn.Content = Text.T("Scanner_DeselectAll");
         ScannerLoadingText.Text = Text.T("Scanner_Loading");
-        ScannerDescriptionText.Text = Text.T("Scanner_Description");
+        ScannerDescriptionText.Text = string.Format(Text.T("Scanner_Description"), string.Join(", ", PlatformScan.Platforms));
     }
 
     public void ShowLoading()
@@ -56,7 +59,7 @@ public sealed partial class ScannerDialogControl : ContentDialog
     public void ShowResults(IEnumerable<ScannedGame> newGames, IEnumerable<ScannedGame> existingGames, IEnumerable<ScannedGame> invalidGames, IReadOnlyList<ScannedGame> unverifiedGames, IEnumerable<string> failures)
     {
         if (failures.Any())
-            ScannerDescriptionText.Text = string.Format(Text.T("Scanner_Skipped"), string.Join(", ", failures));
+            ScannerDescriptionText.Text = string.Join(Environment.NewLine, failures);
         _newGames.Clear();
         _existingGames.Clear();
         _invalidGames.Clear();
@@ -85,6 +88,8 @@ public sealed partial class ScannerDialogControl : ContentDialog
     private static bool IsAllSelected(ListView list) =>
         list.Items.Count > 0 && list.SelectedItems.Count == list.Items.Count;
 
+    private void ScannerSettingsBtn_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
+
     private void ScannerDialogCloseBtn_Click(object sender, RoutedEventArgs e) => Hide();
 
     private void ScannerImportSelectedBtn_Click(object sender, RoutedEventArgs e)
@@ -103,20 +108,23 @@ public sealed partial class ScannerDialogControl : ContentDialog
         catch (Exception ex) { LogService.Write("Scan", "Scanner import selected failed", ex); OperationFailed?.Invoke(ex); }
     }
 
-    private void ScannerDeleteInvalidBtn_Click(object sender, RoutedEventArgs e)
+    private async void ScannerDeleteInvalidBtn_Click(object sender, RoutedEventArgs e)
     {
         try
         {
             var selectedInvalid = ScannerInvalidGamesList.SelectedItems.Cast<ScannedGame>().ToList();
             if (selectedInvalid.Count == 0) return;
 
-            var result = DeleteInvalidRequested?.Invoke(selectedInvalid) ?? throw new InvalidOperationException(Text.T("Scanner_Failed"));
+            ScannerSettingsBtn.IsEnabled = ScannerDeleteInvalidBtn.IsEnabled = false;
+            var result = await (DeleteInvalidRequested?.Invoke(selectedInvalid) ?? throw new InvalidOperationException(Text.T("Scanner_Failed")));
 
             foreach (var item in selectedInvalid.Where(x => result.CompletedPaths.Contains(x.ExePath))) _invalidGames.Remove(item);
             ScannerInvalidGamesHeader.Text = string.Format(Text.T("Scanner_InvalidGames"), _invalidGames.Count);
             if (_invalidGames.Count == 0) ScannerInvalidGamesSection.Visibility = Visibility.Collapsed;
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex) { LogService.Write("Scan", "Scanner delete invalid failed", ex); OperationFailed?.Invoke(ex); }
+        finally { ScannerSettingsBtn.IsEnabled = ScannerDeleteInvalidBtn.IsEnabled = true; }
     }
 
     private void ScannerNewGamesList_SelectionChanged(object sender, SelectionChangedEventArgs e)

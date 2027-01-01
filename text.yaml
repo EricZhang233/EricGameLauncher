@@ -9,7 +9,6 @@
   Property_Pin: "在 Jump List 中显示"
   JumpList_Pinned: "已固定"
   JumpList_Frequent: "常用"
-  ScanWeGameFailed: "无法读取 WeGame 安装清单，请确认客户端配置完整且版本受支持。"
   _LangName: "简体中文"
   DataFile_Error: "无法读写配置，已保留原文件：{0}。请修复配置或从 .bak 恢复后重试。"
   DataFile_MigrationRequired: "配置需要先完成迁移，当前更改尚未保存。"
@@ -61,6 +60,41 @@
   Menu_Run: "运行"
   Menu_RunManager: "运行管理器"
   Menu_Scan: "扫描"
+  Platform_Title: "游戏平台"
+  Platform_Name: "平台"
+  Platform_Enabled: "启用"
+  Platform_Unregistered: "平台未注册，无法扫描。"
+  PlatformError_Unknown: "<ptn> 操作失败，请查看日志。"
+  PlatformError_NotInstalled: "未检测到 <ptn>。"
+  PlatformError_LibraryNotFound: "找不到 <ptn> 游戏库。"
+  PlatformError_AccessDenied: "没有权限读取 <ptn> 游戏库。"
+  PlatformError_ManifestCorrupted: "<ptn> 的安装清单损坏或不完整。"
+  PlatformError_UnsupportedVersion: "暂不支持此版本的 <ptn>。"
+  PlatformError_Timeout: "<ptn> 操作超时。"
+  PlatformError_LibraryUnavailable: "暂时无法读取 <ptn> 游戏库。"
+  PlatformError_ConfigurationUnavailable: "无法加载 <ptn> 的设置，已停用。请检查配置版本或恢复默认设置。"
+  PlatformError_InvalidConfiguration: "<ptn> 的设置无效，请检查输入值。"
+  PlatformField_IncludeAddons: "包含 <ptn> 扩展包"
+  PlatformField_Depth: "扫描深度"
+  PlatformField_Scale: "缩放比例"
+  PlatformField_Profile: "<ptn> 配置名"
+  PlatformField_Mode: "扫描模式"
+  PlatformField_Manifest: "<ptn> 安装清单"
+  PlatformField_Client: "<ptn> 客户端目录"
+  PlatformField_Roots: "<ptn> 游戏库目录"
+  PlatformChoice_Auto: "自动"
+  PlatformChoice_Local: "仅本地"
+  Platform_Seconds: "超时（秒）"
+  Platform_InvalidSettings: "请检查平台选项，超时时间应为 1 至 3600 秒的整数。"
+  Platform_Description: "停用平台后保留已有游戏，扫描时将它们列为未验证。"
+  Platform_Probe: "检测平台"
+  Platform_Available: "可用"
+  Platform_Missing: "未找到"
+  Platform_Unknown: "无法确认"
+  Platform_Disabled: "已停用"
+  Platform_Failed: "检测失败"
+  Platform_Reset: "恢复默认"
+  Platform_Browse: "浏览"
   Menu_Settings: "设置"
   Menu_SystemIntegration: "快捷方式"
   Menu_Uninstall: "卸载"
@@ -97,9 +131,8 @@
   RecycleBin_Title: "回收站"
   Scanner_Cancel: "取消"
   Scanner_DeleteInvalid: "删除失效项目"
-  Scanner_Description: "扫描受支持游戏平台中已安装的游戏，包括 Steam、Epic Games、Xbox (UWP)、Google Play Games 和 WeGame。"
+  Scanner_Description: "扫描以下平台中已安装的游戏：{0}。"
   Scanner_Failed: "扫描失败，请关闭后重新扫描。"
-  Scanner_Skipped: "以下平台扫描异常，已跳过：{0}"
   Refresh_Failed: "刷新失败，将稍后重试。"
   Shortcut_CreateFailed: "无法创建快捷方式，已保留原有入口。"
   ServerConfig_Invalid: "服务器配置格式无效。"
@@ -229,7 +262,6 @@
   Property_Pin: "Show in Jump List"
   JumpList_Pinned: "Pinned"
   JumpList_Frequent: "Frequent"
-  ScanWeGameFailed: "Unable to read the WeGame installation manifest. Check that the client configuration is intact and its version is supported."
   _LangName: "English"
   DataFile_Error: "Cannot access configuration; original preserved: {0}. Repair it or restore the .bak file and retry."
   DataFile_MigrationRequired: "Complete configuration migration before saving changes."
@@ -281,6 +313,41 @@
   Menu_Run: "Run"
   Menu_RunManager: "Run Manager"
   Menu_Scan: "Scan"
+  Platform_Title: "Game platforms"
+  Platform_Name: "Platform"
+  Platform_Enabled: "Enabled"
+  Platform_Unregistered: "Cannot scan an unregistered platform."
+  PlatformError_Unknown: "The <ptn> operation failed. Check the log for details."
+  PlatformError_NotInstalled: "<ptn> was not detected."
+  PlatformError_LibraryNotFound: "The <ptn> library could not be found."
+  PlatformError_AccessDenied: "Access to the <ptn> library was denied."
+  PlatformError_ManifestCorrupted: "The <ptn> installation manifest is damaged or incomplete."
+  PlatformError_UnsupportedVersion: "This version of <ptn> is not supported."
+  PlatformError_Timeout: "The <ptn> operation timed out."
+  PlatformError_LibraryUnavailable: "The <ptn> library is currently unavailable."
+  PlatformError_ConfigurationUnavailable: "Could not load settings for <ptn>. The platform is disabled. Check the settings version or reset to defaults."
+  PlatformError_InvalidConfiguration: "Invalid settings for <ptn>. Check the entered values."
+  PlatformField_IncludeAddons: "Include <ptn> add-ons"
+  PlatformField_Depth: "Scan depth"
+  PlatformField_Scale: "Scale"
+  PlatformField_Profile: "<ptn> profile"
+  PlatformField_Mode: "Scan mode"
+  PlatformField_Manifest: "<ptn> installation manifest"
+  PlatformField_Client: "<ptn> client folder"
+  PlatformField_Roots: "<ptn> library folders"
+  PlatformChoice_Auto: "Automatic"
+  PlatformChoice_Local: "Local only"
+  Platform_Seconds: "Timeout (s)"
+  Platform_InvalidSettings: "Check the platform options and enter a timeout from 1 to 3600 seconds."
+  Platform_Description: "Disabled platforms keep their saved games. Scans leave them unverified."
+  Platform_Probe: "Check availability"
+  Platform_Available: "Available"
+  Platform_Missing: "Not found"
+  Platform_Unknown: "Unknown"
+  Platform_Disabled: "Disabled"
+  Platform_Failed: "Check failed"
+  Platform_Reset: "Reset"
+  Platform_Browse: "Browse"
   Menu_Settings: "Settings"
   Menu_SystemIntegration: "Shortcuts"
   Menu_Uninstall: "Uninstall"
@@ -317,9 +384,8 @@
   RecycleBin_Title: "Recycle Bin"
   Scanner_Cancel: "Cancel"
   Scanner_DeleteInvalid: "Delete Invalid"
-  Scanner_Description: "Scans installed games from supported platforms, including Steam, Epic Games, Xbox (UWP), Google Play Games, and WeGame."
+  Scanner_Description: "Scan installed games from {0}."
   Scanner_Failed: "Scan failed. Close this dialog and scan again."
-  Scanner_Skipped: "Skipped platforms with scan errors: {0}"
   Refresh_Failed: "Refresh failed. A retry will follow."
   Shortcut_CreateFailed: "Unable to create the shortcut. Existing entries have been preserved."
   ServerConfig_Invalid: "Invalid server configuration format."
@@ -522,7 +588,6 @@ CLI:
   MsgItemsEmpty: "No items. Use 'add' command to add games/apps."
   MsgScanning: "Scanning {0}..."
   MsgFoundCount: "  Found {0} {1} game(s)."
-  MsgScanFailed: "  {0} scan failed: {1}"
   MsgNoGames: "No games found."
   MsgScanResults: "Scan Results:"
   MsgNewGames: "New:      {0} game(s)"
@@ -642,7 +707,17 @@ CLI:
   Help_CommandsHeader: "Commands:"
   Help_CmdListDesc: "  list           List game/app items"
   Help_CmdLaunchDesc: "  launch         Launch a game or application"
-  Help_CmdPlatformDesc: "  platform       Launch platform manager (Steam/Epic/Xbox)"
+  Help_CmdPlatformDesc: "  platform       Launch the platform manager"
+  Help_CmdPlatformsDesc: "  platforms      Inspect or configure built-in platforms"
+  PlatformStatus: "{0} (--{1})  enabled={2}  timeout={3}s  {4}  {5}"
+  Help_Platforms_Text: |
+    Usage: EricGameLauncher.Cli.exe platforms [--list | --probe | --set <option>.<key>=<value> | --reset <option>] [--json]
+      --list     Show options, capabilities and saved settings. JSON includes schema, defaults and version.
+      --reset    Reset a platform to its defaults, including enabled and timeout.
+      Use invariant decimal numbers and semicolon-separated absolute paths for folder lists.
+      --probe    Check enabled platforms and list library locations.
+      --set      Set enabled (true/false), timeout (1-3600 seconds) or an option shown by --list.
+    Use the scan flag without dashes, for example platforms --set steam.timeout=120.
   Help_CmdAddDesc: "  add            Add a new item"
   Help_CmdEditDesc: "  edit           Edit an existing item's properties"
   Help_CmdRemoveDesc: "  remove         Remove an item (to recycle bin)"
@@ -702,7 +777,7 @@ CLI:
       --path <path>       Executable path (required)
       --admin             Run as administrator
       --icon <path>       Custom icon path
-      --platform <name>   Platform name (Steam, Epic, Xbox)
+      --platform <name>   Platform name
       --mgr <path>        Manager executable path
       --alt <path>        Alternative launch command
       --alongside <path>  Alongside launch command
@@ -757,14 +832,11 @@ CLI:
       --purge             Permanently empty the recycle bin immediately
       --clean             Auto-clean expired items (72h+)
       --json              Output in JSON format
+  ScanPlatformOption: "  {0,-20}Scan {1} games"
   Help_Scan_Text: |
     Usage: EricGameLauncher.Cli.exe scan [options]
 
-      --steam             Scan Steam games
-      --epic              Scan Epic games
-      --xbox              Scan Xbox/UWP games
-      --google            Scan Google Play Games local encrypted library
-      --wegame            Scan WeGame local encrypted installation manifest
+    {platformOptions}
       --all               Scan all platforms (default)
       --classify          Show new/existing/unverified/invalid breakdown
       --invalid           Show only invalid (broken) games

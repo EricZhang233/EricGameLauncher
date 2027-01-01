@@ -61,10 +61,10 @@ public static class ItemService
 
     public static bool CheckDuplicate(string path, List<AppItem>? existingPool = null)
     {
-        string key = PathHashHelper.PathKey(path);
+        string key = PlatformScan.Identity(path);
         if (key.Length == 0) return false;
         var pool = existingPool ?? ConfigService.LoadItems();
-        return pool.Any(x => PathHashHelper.PathKey(x.ExePath) == key);
+        return pool.Any(x => PlatformScan.Identity(x.ExePath) == key);
     }
 
     private static void EnsureUnique(AppItem item, IEnumerable<AppItem> others)
@@ -82,8 +82,8 @@ public static class ItemService
 
     private static bool HasPathConflict(AppItem item, IEnumerable<AppItem> items)
     {
-        string key = PathHashHelper.PathKey(item.ExePath);
-        return key.Length > 0 && items.Any(x => PathHashHelper.PathKey(x.ExePath) == key);
+        string key = PlatformScan.Identity(item.ExePath);
+        return key.Length > 0 && items.Any(x => PlatformScan.Identity(x.ExePath) == key);
     }
 
     private static void PrepareIcon(AppItem item)
@@ -209,7 +209,7 @@ public static class ItemService
 
     private static async Task PreparePlatformAsync(AppItem draft, AppItem? baseline)
     {
-        string[] detected = ["", "User", "Steam", "Epic Games", "Xbox", "Google Play Games", "WeGame"];
+        string[] detected = ["", "User", .. PlatformPlugins.All.Select(plugin => plugin.Name)];
         bool pathChanged = baseline == null || baseline.ExePath != draft.ExePath;
         bool automatic = detected.Contains(draft.Platform ?? "", StringComparer.OrdinalIgnoreCase);
         if (!pathChanged || !automatic || (baseline != null && baseline.Platform != draft.Platform)) return;
@@ -506,14 +506,14 @@ public static class ItemService
         var completed = new List<string>();
         ConfigService.MutateItems((items, _) =>
         {
-            var keys = new HashSet<string>(items.Select(x => PathHashHelper.PathKey(x.ExePath)), StringComparer.Ordinal);
+            var identities = items.Select(item => PlatformScan.Identity(item.ExePath)).ToHashSet(StringComparer.Ordinal);
             foreach (var game in games)
             {
-                string key = PathHashHelper.PathKey(game.ExePath);
+                string key = PlatformScan.Identity(game.ExePath);
                 if (key.Length == 0) continue;
                 completed.Add(game.ExePath);
-                if (!keys.Add(key)) continue;
-                if (items.Any(item => WeGameHelper.MatchesLaunchPath(game, item.ExePath))) continue;
+                if (PlatformService.Matches(game, key, identities, items)) continue;
+                identities.Add(key);
                 items.Add(CreateItem(game.Title, game.ExePath, platform: game.PlatformBadge, mgr: game.ManagerPath));
                 count++;
             }

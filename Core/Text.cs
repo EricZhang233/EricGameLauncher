@@ -18,6 +18,12 @@ public static class Text
 
     public static string CurrentLanguage => _currentLanguage;
 
+    internal static string PlatformResource(string key, string language)
+    {
+        if (_allTranslations == null) Load(_currentLanguage);
+        return _allTranslations![language][key];
+    }
+
     public static event Action? LanguageChanged;
 
     public static void Load(string langCode)

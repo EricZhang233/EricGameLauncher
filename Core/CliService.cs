@@ -94,6 +94,7 @@ public static class CliService
                 "scan" => await CmdScan(parsed),
                 "search" => await CmdSearch(parsed),
                 "sort" => await CmdSort(parsed),
+                "platforms" => await CmdPlatforms(parsed),
                 "settings" => await CmdSettings(parsed),
                 "config" => CmdConfig(parsed),
                 "update" => await CmdUpdate(parsed),
@@ -186,6 +187,9 @@ public static class CliService
 
         if (helpText != null)
         {
+            if (definition?.Name == "scan")
+                helpText = helpText.Replace("{platformOptions}", string.Join(Environment.NewLine, PlatformScan.Scanners.Select(plugin =>
+                    string.Format(Text.Cli("ScanPlatformOption"), "--" + plugin.Option, plugin.Name))));
             WriteLine(helpText, ConsoleColor.Yellow);
         }
         else
@@ -489,40 +493,29 @@ public static class CliService
     {
         try
         {
-            bool steam = opts.ContainsKey("steam");
-            bool epic = opts.ContainsKey("epic");
-            bool xbox = opts.ContainsKey("xbox");
-            bool google = opts.ContainsKey("google");
-            bool wegame = opts.ContainsKey("wegame");
-            bool all = opts.ContainsKey("all") || (!steam && !epic && !xbox && !google && !wegame);
+            var requested = PlatformScan.Scanners.Where(plugin => opts.ContainsKey(plugin.Option)).Select(plugin => plugin.Name).ToList();
+            bool all = opts.ContainsKey("all") || requested.Count == 0;
             bool import = opts.ContainsKey("import");
             bool classify = opts.ContainsKey("classify");
             bool invalid = opts.ContainsKey("invalid");
             bool deleteInvalid = opts.ContainsKey("delete-invalid");
 
-            var requested = new List<string>();
-            if (steam) requested.Add("Steam");
-            if (epic) requested.Add("Epic Games");
-            if (xbox) requested.Add("Xbox");
-            if (google) requested.Add("Google Play Games");
-            if (wegame) requested.Add("WeGame");
             var scan = await PlatformScan.RunAsync(all ? null : requested);
-            var scanStatus = new { scan.Requested, scan.Completed, scan.Unavailable, scan.Failures };
+            var scanStatus = new { scan.Requested, scan.Completed, scan.Unavailable, scan.Failures, scan.FailureCodes };
             if (!_jsonMode)
                 foreach (var failure in scan.Failures)
-                    WriteLine(string.Format(Text.Cli("MsgScanFailed"), failure.Key, failure.Value), ConsoleColor.Yellow);
+                    WriteLine(failure.Value, ConsoleColor.Yellow);
             var scannedGames = scan.Games;
 
             if (classify || invalid || deleteInvalid)
             {
                 var allItems = ConfigService.LoadItems();
                 var (newGames, existingGames) = ScanService.Classify(scannedGames, allItems);
-                var invalidGames = ScanService.FindInvalidGames(allItems, scan);
-                var unverifiedGames = classify ? ScanService.FindUnverifiedGames(allItems, scan) : new List<ScannedGame>();
+                var (invalidGames, unverifiedGames) = ScanService.ValidateGames(allItems, scan);
 
                 if (deleteInvalid)
                 {
-                    var count = ScanService.DeleteInvalidGames(invalidGames);
+                    var count = (await ScanService.DeleteInvalidGamesAsync(invalidGames, CancellationToken.None)).Changed;
                     if (_jsonMode) WriteJson(new { scanStatus, removed = count });
                     else WriteLine(string.Format(Text.Cli("MsgRemovedInvalid"), count), ConsoleColor.Green);
                     return 0;
@@ -691,6 +684,25 @@ public static class CliService
             try { LogService.Write("CLI", "CmdSearch failed", ex); } catch { }
             return 1;
         }
+    }
+
+    private static async Task<int> CmdPlatforms(Dictionary<string, string> opts)
+    {
+        if (opts.TryGetValue("set", out var assignment)) PlatformService.Set(assignment);
+        if (opts.TryGetValue("reset", out var reset)) PlatformService.Reset(reset);
+        var statuses = await Task.WhenAll(PlatformPlugins.All.Select(plugin =>
+            PlatformService.StatusAsync(plugin, opts.ContainsKey("probe"), CancellationToken.None)));
+        if (_jsonMode) WriteJson(statuses);
+        else foreach (var status in statuses)
+        {
+            WriteLine(string.Format(Text.Cli("PlatformStatus"), status.Name, status.Option, status.Enabled,
+                status.TimeoutSeconds, status.Availability, status.Capabilities));
+            foreach (var field in status.Schema)
+                WriteLine($"  {status.Option}.{field.Key}={status.Options[field.Key]}  [{field.Type}] {field.Label.Localized}");
+            foreach (var library in status.Libraries) WriteLine("  " + library);
+            if (status.Error != null) WriteLine(status.Error, ConsoleColor.Red);
+        }
+        return 0;
     }
 
     private static async Task<int> CmdSettings(Dictionary<string, string> opts)
@@ -1036,7 +1048,7 @@ public static class CliService
                 return 1;
             }
             using var reader = new StreamReader(stream);
-            WriteLine(reader.ReadToEnd());
+            WriteLine(reader.ReadToEnd().Replace("{platformOptions}", string.Join(" | ", PlatformScan.Scanners.Select(plugin => "--" + plugin.Option))));
             try { LogService.Write("CLI", "Skill guide printed"); } catch { }
             return 0;
         }
@@ -1453,11 +1465,12 @@ public static class CliService
         new("restore",        ["--id", "--recycle-id", "--title", "--all"], "Help_CmdRestoreDesc",   "Help_Restore_Text"),
         new("recycle",        ["--list", "--mark", "--empty", "--purge", "--clean", "--json"],
                                                                        "Help_CmdRecycleDesc",        "Help_Recycle_Text"),
-        new("scan",           ["--steam", "--epic", "--xbox", "--google", "--wegame", "--all", "--classify", "--invalid", "--delete-invalid", "--import", "--json"],
+        new("scan",           PlatformScan.Scanners.Select(plugin => plugin.Option).Concat(PlatformPlugins.CommonOptions).Select(option => "--" + option).ToArray(),
                                                                        "Help_CmdScanDesc",           "Help_Scan_Text"),
         new("search",         ["--json"],                              "Help_CmdSearchDesc",         "Help_Search_Text"),
         new("sort",           ["--list", "--id", "--move-up", "--move-down", "--swap-with", "--json"],
                                                                        "Help_CmdSortDesc",           "Help_Sort_Text"),
+        new("platforms",      ["--list", "--probe", "--set", "--reset", "--json"], "Help_CmdPlatformsDesc",     "Help_Platforms_Text"),
         new("settings",       ["--list", "--get", "--set", "--json"],  "Help_CmdSettingsDesc",       "Help_Settings_Text"),
         new("config",         ["--export", "--import", "--import-legacy", "--path", "--settings", "--items", "--replace", "--merge", "--preview", "--recycle-source", "--json"],
                                                                        "Help_CmdConfigDesc",         "Help_Config_Text"),

@@ -1092,9 +1092,8 @@ namespace EricGameLauncher
 
                 int insertIndex = 1;
 
-                var platform = GamePlatformHelper.DetectPlatform(item.ExePath ?? "");
+                var platformName = GamePlatformHelper.ManagerDisplayName(item.ExePath ?? "", item.PlatformName);
                 var mgrPlatform = !string.IsNullOrEmpty(item.MgrPath) ? GamePlatformHelper.DetectPlatform(item.MgrPath) : null;
-                bool isXbox = item.PlatformName == "Xbox";
                 bool hasCustomMgr = !string.IsNullOrEmpty(item.MgrPath);
 
                 if (item.HasManagerOrDefault)
@@ -1110,10 +1109,9 @@ namespace EricGameLauncher
                     {
                         mgrItem.Text = string.Format(Text.T("Menu_PlatformManager"), mgrPlatform.PlatformName);
                     }
-                    else if (platform != null || isXbox)
+                    else if (platformName != null)
                     {
-                        string pName = isXbox ? "Xbox" : (platform?.PlatformName ?? "");
-                        mgrItem.Text = string.Format(Text.T("Menu_PlatformManager"), pName);
+                        mgrItem.Text = string.Format(Text.T("Menu_PlatformManager"), platformName);
                     }
                     else if (hasCustomMgr)
                     {
@@ -1262,64 +1260,64 @@ namespace EricGameLauncher
             using var session = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
             _scanSession = session;
             var scannerControl = CreateScannerControl();
-            Task? dialogTask = null;
-            Task<PlatformScanResult>? scanTask = null;
+            var refresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             scannerControl.Closed += (_, _) => session.Cancel();
+            scannerControl.SettingsRequested += async () =>
+            {
+                if (await EditPlatformsAsync(scannerControl, session.Token) && !session.IsCancellationRequested)
+                    refresh.TrySetResult();
+            };
             try
             {
-                using (LogService.StartOperation("Scan", "Scan"))
-                {
-                    LogService.Write("Scan", "Scan Start");
+                using var operation = LogService.StartOperation("Scan", "Scan");
                 await ConfigService.ReconstructMissingConfigAsync();
-
+                if (session.IsCancellationRequested) return;
                 scannerControl.ShowLoading();
-
-                dialogTask = scannerControl.ShowAsync().AsTask();
-
-                scanTask = PlatformScan.RunAsync(token: session.Token);
-                if (await Task.WhenAny(scanTask, dialogTask) == dialogTask)
+                var dialogTask = scannerControl.ShowAsync().AsTask();
+                using var onCancel = session.Token.Register(() => refresh.TrySetCanceled());
+                while (!session.IsCancellationRequested)
                 {
-                    session.Cancel();
-                    try { await scanTask; } catch (OperationCanceledException) { }
-                    await dialogTask;
-                    return;
+                    using var pass = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
+                    var scanTask = UpdateScannerAsync(scannerControl, pass.Token);
+                    await Task.WhenAny(refresh.Task, dialogTask);
+                    if (!session.IsCancellationRequested && !dialogTask.IsCompleted)
+                        scannerControl.ShowLoading();
+                    pass.Cancel();
+                    await scanTask;
+                    if (session.IsCancellationRequested || dialogTask.IsCompleted) break;
+                    refresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    scannerControl.ApplyLocalization();
                 }
-                var scan = await scanTask;
-                var scannedGames = scan.Games;
-                if (session.IsCancellationRequested || !ReferenceEquals(_scanSession, session)) return;
-
-                LogService.Write("Scan", $"MenuScan_Click scannedGamesCount={scannedGames?.Count ?? 0}");
-
-                var allItems = _allItems.ToList();
-                var (newGames, existingGames) = ScanService.Classify(scannedGames ?? new List<ScannedGame>(), allItems);
-
-                LogService.Write("Scan", $"MenuScan_Click classification existing={existingGames.Count} new={newGames.Count}");
-
-                var invalidGames = ScanService.FindInvalidGames(allItems, scan);
-                var unverifiedGames = ScanService.FindUnverifiedGames(allItems, scan);
-
-                scannerControl.ShowResults(newGames, existingGames, invalidGames, unverifiedGames, scan.Failures.Keys);
-                    LogService.Write("Scan", "Scan Complete");
-                    await dialogTask;
-                }
+                if (!dialogTask.IsCompleted && session.IsCancellationRequested) scannerControl.Hide();
+                await dialogTask;
             }
             catch (OperationCanceledException) when (session.IsCancellationRequested) { }
-            catch (Exception ex) { LogService.Write("Scan", "Scan failed", ex); if (!_lifetime.IsCancellationRequested && ReferenceEquals(_scanSession, session) && (!session.IsCancellationRequested || dialogTask?.IsFaulted == true)) { scannerControl.ShowFailure(ex); ShowOperationError(ex); } }
+            catch (Exception ex) { LogService.Write("Scan", "Scan failed", ex); ShowOperationError(ex); }
             finally
             {
                 session.Cancel();
-                if (scanTask != null)
-                {
-                    try { await scanTask; }
-                    catch (OperationCanceledException) { }
-                    catch (Exception ex) { LogService.Write("Scan", "Cancelled scan completed with an error", ex); }
-                }
-                if (dialogTask != null && !dialogTask.IsCompleted)
-                {
-                    if (session.IsCancellationRequested) scannerControl.Hide();
-                    try { await dialogTask; } catch (Exception ex) { LogService.Write("Scan", "Dialog close failed", ex); }
-                }
                 if (ReferenceEquals(_scanSession, session)) _scanSession = null;
+                if (ReferenceEquals(_scannerControl, scannerControl)) _scannerControl = null;
+            }
+        }
+
+        private async Task UpdateScannerAsync(ScannerDialogControl scannerControl, CancellationToken token)
+        {
+            try
+            {
+                var scan = await PlatformScan.RunAsync(token: token);
+                if (token.IsCancellationRequested) return;
+                var allItems = _allItems.ToList();
+                var (newGames, existingGames) = ScanService.Classify(scan.Games ?? new List<ScannedGame>(), allItems);
+                var (invalidGames, unverifiedGames) = ScanService.ValidateGames(allItems, scan);
+                scannerControl.ShowResults(newGames, existingGames, invalidGames, unverifiedGames, scan.Failures.Values);
+                LogService.Write("Scan", "Scan Complete");
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (Exception ex)
+            {
+                LogService.Write("Scan", "Scan failed", ex);
+                if (!token.IsCancellationRequested) scannerControl.ShowFailure(ex);
             }
         }
 
@@ -1344,9 +1342,11 @@ namespace EricGameLauncher
             return result;
         }
 
-        private ScanActionResult ScannerControl_DeleteInvalidRequested(IReadOnlyList<ScannedGame> games)
+        private async Task<ScanActionResult> ScannerControl_DeleteInvalidRequested(IReadOnlyList<ScannedGame> games)
         {
-            var result = ScanService.DeleteInvalidGamesDetailed(games.ToList());
+            var token = _scanSession?.Token ?? _lifetime.Token;
+            var result = await ScanService.DeleteInvalidGamesAsync(games.ToList(), token);
+            token.ThrowIfCancellationRequested();
             try { SyncFromCore(); } catch (Exception ex) { ShowOperationError(ex); }
             if (result.Changed > 0) ShowSuccessNotification(string.Format(Text.T("Notify_InvalidRemoved"), result.Changed));
             return result;

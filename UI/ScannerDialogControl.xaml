@@ -9,19 +9,19 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,0,0,16" ColumnDefinitions="*,Auto">
-            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,12,0">
-                <TextBlock x:Name="ScannerDialogTitle" Text="" FontSize="20" FontWeight="SemiBold"/>
-                <TextBlock x:Name="ScannerDescriptionText"
-                           Text=""
-                           Style="{ThemeResource CaptionTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           TextWrapping="Wrap"/>
-            </StackPanel>
-            <Button Grid.Column="1" Background="Transparent" BorderThickness="0" VerticalAlignment="Top"
-                    x:Name="ScannerDialogCloseBtn" Click="ScannerDialogCloseBtn_Click" Height="36" Width="36" Padding="0">
+        <Grid Grid.Row="0" Margin="0,0,0,16" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
+            <TextBlock x:Name="ScannerDialogTitle" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" x:Name="ScannerSettingsBtn" Click="ScannerSettingsBtn_Click"
+                    Style="{StaticResource SubtleButtonStyle}" Height="36" Width="36" Padding="0">
+                <FontIcon Glyph="&#xE713;" FontSize="16"/>
+            </Button>
+            <Button Grid.Column="2" x:Name="ScannerDialogCloseBtn" Click="ScannerDialogCloseBtn_Click"
+                    Style="{StaticResource SubtleButtonStyle}" Height="36" Width="36" Padding="0">
                 <FontIcon Glyph="&#xE711;" FontSize="14"/>
             </Button>
+            <TextBlock x:Name="ScannerDescriptionText" Grid.Row="1" Grid.ColumnSpan="3"
+                       Style="{ThemeResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
         </Grid>
 
         <Grid x:Name="ScannerLoadingPanel" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">

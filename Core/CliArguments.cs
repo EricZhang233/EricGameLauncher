@@ -6,8 +6,10 @@ internal static class CliArguments
     {
         "id", "recycle-id", "title", "path", "icon", "platform", "isplatform", "pin", "mgr", "alt",
         "alongside", "mgr-admin", "alt-admin", "alt-enable", "alongside-admin", "alongside-enable",
-        "custom-add", "custom-remove", "mark", "swap-with", "get", "set", "channel", "read", "switch"
+        "custom-add", "custom-remove", "mark", "swap-with", "get", "set", "channel", "read", "switch", "reset"
     };
+    internal static bool RequiresValue(string option) => Values.Contains(option);
+
     private static readonly HashSet<string> Booleans = new(StringComparer.OrdinalIgnoreCase)
         { "admin", "isplatform", "pin", "mgr-admin", "alt-admin", "alt-enable", "alongside-admin", "alongside-enable" };
 
@@ -49,6 +51,7 @@ internal static class CliArguments
             "recycle" => ["list", "mark", "empty", "purge", "clean"],
             "sort" => ["list", "move-up", "move-down", "swap-with"],
             "settings" => ["list", "get", "set"],
+            "platforms" => ["list", "probe", "set", "reset"],
             "update" => ["check", "install", "repair", "history"],
             "storage" => ["status", "switch"],
             "config" => ["export", "import", "import-legacy"],

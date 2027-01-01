@@ -3,8 +3,34 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
+[assembly: EricGameLauncher.RegisterPlatformAttribute<EricGameLauncher.WeGamePlatform>(50)]
 
 namespace EricGameLauncher;
+
+internal sealed class WeGamePlatform() : PlatformPlugin(WeGamePlatform.RegisteredName, "wegame")
+{
+    internal const string RegisteredName = "WeGame";
+
+    public override PlatformCapabilities Capabilities => base.Capabilities | PlatformCapabilities.Manager |
+        PlatformCapabilities.Installation | PlatformCapabilities.Libraries | PlatformCapabilities.Validation;
+    public override PlatformAvailability Probe() => File.Exists(WeGameHelper.ManifestPath)
+        ? PlatformAvailability.Available : PlatformAvailability.Missing;
+    public override IEnumerable<string> DiscoverLibraries() => WeGameHelper.ReadManifest(WeGameHelper.ManifestPath).roots;
+    public override GameValidity Validate(string path, IReadOnlyList<ScannedGame> games, bool includeLocal) =>
+        games.Any(game => game.PlatformBadge == Name && (game.ExePath.Equals(path, StringComparison.OrdinalIgnoreCase) ||
+            MatchesAlternative(game, path))) ? GameValidity.Valid : GameValidity.Unknown;
+
+    public override bool IsManager(string path, string arguments) =>
+        string.Equals(Path.GetFileName(path), "WeGame.exe", StringComparison.OrdinalIgnoreCase);
+
+    public override GamePlatformInfo? Detect(string path) => WeGameHelper.IsGameLauncher(path)
+        ? new() { PlatformName = Name, DefaultLauncherPath = WeGameHelper.FindManagerPath() }
+        : null;
+
+    public override Task<PlatformRead> ScanAsync(CancellationToken token) =>
+        Task.FromResult(PlatformRead.FromLibrary(WeGameHelper.TryScanLibrary(token)));
+    public override bool MatchesAlternative(ScannedGame game, string? command) => WeGameHelper.MatchesLaunchPath(game, command);
+}
 
 public static class WeGameHelper
 {
@@ -13,24 +39,26 @@ public static class WeGameHelper
 
     public static List<ScannedGame> GetInstalledGames() => TryScanLibrary() ?? [];
 
-    internal static List<ScannedGame>? TryScanLibrary()
+    internal static List<ScannedGame>? TryScanLibrary(CancellationToken token = default)
     {
-        string database = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tencent", "WeGame", "WeGameCfg.info");
+        string database = ManifestPath;
         if (!File.Exists(database)) return null;
         try
         {
             var (ids, roots) = ReadManifest(database);
             if (ids.Count == 0) return [];
-            var games = ScanLibraries(ids, roots, FindManagerPath());
+            var games = ScanRoots(ids, roots, FindManagerPath(), token);
             LogService.Write("Scan", $"WeGame manifest installedIds={ids.Count} roots={roots.Length} discovered={games.Count}");
             return games;
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (InvalidDataException ex)
         {
-            LogService.Write("Scan", "WeGame library unavailable", ex);
-            throw new InvalidDataException(Text.T("ScanWeGameFailed"), ex);
+            throw new PlatformException(PlatformError.ManifestCorrupted, ex);
         }
     }
+
+    internal static string ManifestPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tencent", "WeGame", "WeGameCfg.info");
 
     internal static (HashSet<ulong> ids, string[] roots) ReadManifest(string database)
     {
@@ -65,7 +93,10 @@ public static class WeGameHelper
         }).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    internal static List<ScannedGame> ScanLibraries(HashSet<ulong> ids, string[] roots, string? manager)
+    internal static List<ScannedGame> ScanLibraries(HashSet<ulong> ids, string[] roots, string? manager) =>
+        ScanRoots(ids, roots, manager, CancellationToken.None);
+
+    private static List<ScannedGame> ScanRoots(HashSet<ulong> ids, string[] roots, string? manager, CancellationToken token)
     {
         var result = new List<ScannedGame>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -79,6 +110,7 @@ public static class WeGameHelper
             }
             foreach (string directory in Directory.EnumerateDirectories(root))
             {
+                token.ThrowIfCancellationRequested();
                 string identity = Path.Combine(directory, "rail_files", "rail_game_identify.json");
                 if (!File.Exists(identity)) continue;
                 try
@@ -100,7 +132,7 @@ public static class WeGameHelper
                     {
                         Title = string.IsNullOrWhiteSpace(title) ? id.ToString(CultureInfo.InvariantCulture) : title,
                         ExePath = launcher,
-                        PlatformBadge = "WeGame",
+                        PlatformBadge = WeGamePlatform.RegisteredName,
                         ManagerPath = manager
                     });
                     found.Add(id);
@@ -117,7 +149,7 @@ public static class WeGameHelper
 
     internal static bool MatchesLaunchPath(ScannedGame game, string? command)
     {
-        if (game.PlatformBadge != "WeGame" || string.IsNullOrWhiteSpace(command)) return false;
+        if (game.PlatformBadge != WeGamePlatform.RegisteredName || string.IsNullOrWhiteSpace(command)) return false;
         try
         {
             string? launcherDirectory = Path.GetDirectoryName(game.ExePath);
@@ -212,4 +244,9 @@ public static class WeGameHelper
         if (length < 0 || padded.AsSpan(padded.Length - 7).ContainsAnyExcept((byte)0)) throw new InvalidDataException();
         return padded.AsSpan(start, length).ToArray();
     }
+}
+
+public static partial class ScanService
+{
+    public static List<ScannedGame> ScanWeGame() => WeGameHelper.GetInstalledGames();
 }

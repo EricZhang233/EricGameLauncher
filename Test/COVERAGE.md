@@ -20,7 +20,7 @@
 | I12 | 回收站身份：原 ID 保留、recycleId 生成与唯一、同路径多份 | 回收站条目保留 ID 并获得唯一 recycleId；同路径可多份；还原按 recycleId 精确定位 | 自动 Regression / LegacyFeatures / CliFeatures |
 | I13 | 旧配置回收站条目缺少 recycleId | 加载时补齐并落盘，重读稳定 | 自动 LegacyFeatures |
 | I14 | 图标自动提取与显示名建议：可执行/快捷方式/商店目标、文本与协议不提取、编辑改路径后补图标、显式图标保留、显示名去扩展名/环境变量/协议与商店返回空 | 支持的目标才提取且缓存文件存在；非可执行与协议不提取；改路径补图标；显式图标不被覆盖；建议名不带扩展名 | 自动 Regression / CliFeatures |
-| I15 | 状态归一化（活跃/回收站错位、缺失与重复 recycleId）、变更检测、显式排序持久化、失效扫描（FindInvalidGames/IsItemStillInvalid/DeleteInvalidGames）、配置迁移成功与不可升级失败、语言列表/系统语言/显示名/缺键回退、路径哈希校验、开机自启命令 | 归一化会落盘且回收站身份唯一；变更检测识别字段/顺序/回收站差异；SaveOrder/SaveVisibleOrder 顺序可重载；失效判定与批量删除幂等；迁移成功保留条目、不可升级抛 DataFileException；语言与缺键回退稳定；路径哈希大小写与分隔符不敏感；自启命令引号与参数正确 | 自动 Regression |
+| I15 | 状态归一化（活跃/回收站错位、缺失与重复 recycleId）、变更检测、显式排序持久化、失效扫描（ValidateGames/Validate/DeleteInvalidGames）、配置迁移成功与不可升级失败、语言列表/系统语言/显示名/缺键回退、路径哈希校验、开机自启命令 | 归一化会落盘且回收站身份唯一；变更检测识别字段/顺序/回收站差异；SaveOrder/SaveVisibleOrder 顺序可重载；失效判定与批量删除幂等；迁移成功保留条目、不可升级抛 DataFileException；语言与缺键回退稳定；路径哈希大小写与分隔符不敏感；自启命令引号与参数正确 | 自动 Regression |
 | I16 | CLI 配置/存储/排序/启动矩阵、平台 URL 识别与商店应用判定、服务宿主管道唤醒与退出 | settings list/get 返回实时值且未知键报错；storage 状态与同模式切换安全、非法模式报错；sort 三种移动方式持久化；list 文本含标题；launch 成功/失败退出码正确；steam/epic/xbox URL 可识别、本地路径不识别、缺失商店应用判为未安装；wake/exit 信号触发回调、无服务端时通知失败 | 自动 Regression / CliFeatures（宿主被真实服务占用时跳过管道断言） |
 | L01 | 主程序、替代启动、伴随启动开关、管理器 | 目标与各自权限正确，关闭伴随时不返回目标 | 自动 LegacyFeatures |
 | L02 | 空/不存在启动目标、CLI 失败传播 | 返回失败及非零退出码 | 自动 Regression / LegacyFeatures |

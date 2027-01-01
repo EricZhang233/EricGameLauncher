@@ -15,6 +15,9 @@ namespace EricGameLauncher;
 
 public class AppSettings
 {
+    [YamlMember(Alias = "platforms")]
+    public Dictionary<string, PlatformSettings> Platforms { get; set; } = new();
+
     public const double MinimumIconSize = 32;
     public const double MaximumIconSize = 512;
     [YamlMember(Alias = "launchMode")]
@@ -358,7 +361,11 @@ public static partial class ConfigService
         }
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
+        var previousPlatforms = _settings?.Platforms;
         LoadConfigData();
+        foreach (var plugin in PlatformPlugins.All)
+            if (!ConfigPersistence.Equal(previousPlatforms?.GetValueOrDefault(plugin.Option), _settings?.Platforms?.GetValueOrDefault(plugin.Option)))
+                plugin.Context.Stop(plugin);
         QuickStartService.LoadInstalledPreference();
         Text.Load(Language);
         LogService.Write("Config", $"Reload End path={CurrentDataPath} duration={sw.ElapsedMilliseconds}ms");
@@ -396,7 +403,7 @@ public static partial class ConfigService
             SaveAll();
             StorageMigration.Transfer(CurrentDataPath, newPath, useSystemPath);
             CurrentDataPath = newPath;
-            SteamHelper.ClearCache();
+            foreach (var plugin in PlatformPlugins.All) plugin.Context.Stop(plugin);
             LoadConfigData();
         }
         DataChanged?.Invoke();
@@ -774,6 +781,14 @@ public static partial class ConfigService
             foreach (var property in typeof(AppSettings).GetProperties())
             {
                 if (property.Name == nameof(AppSettings.GitHubToken)) continue;
+                if (property.Name == nameof(AppSettings.Platforms))
+                {
+                    latest.Platforms ??= new();
+                    foreach (var pair in _settings.Platforms ?? new())
+                        if (!ConfigPersistence.Equal(pair.Value, baseline.Platforms?.GetValueOrDefault(pair.Key)))
+                            latest.Platforms[pair.Key] = pair.Value;
+                    continue;
+                }
                 if (property.Name == nameof(AppSettings.Window))
                 {
                     latest.Window ??= new();
@@ -989,13 +1004,9 @@ public static partial class ConfigService
                         {
                             cancellationToken.ThrowIfCancellationRequested();
                             string? sourcePath = item.ExePath;
-                            string? resolvedPath = null;
+                            bool handled = GamePlatformHelper.TryResolveExecutable(sourcePath, out var resolvedPath);
 
-                            if (SteamHelper.ExtractAppIdFromUrl(item.ExePath!) is int)
-                                resolvedPath = SteamHelper.GetExecutableFromSteamUrl(item.ExePath!);
-                            else if (GamePlatformHelper.DetectPlatform(item.ExePath!)?.PlatformName == "Epic Games")
-                                resolvedPath = EpicGamesHelper.GetExecutableFromEpicUrl(item.ExePath!);
-                            else if (!string.IsNullOrEmpty(item.ExePath) &&
+                            if (!handled && !string.IsNullOrEmpty(item.ExePath) &&
                                         (item.ExePath.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ||
                                             item.ExePath.EndsWith(".url", StringComparison.OrdinalIgnoreCase)))
                             {
@@ -1015,7 +1026,7 @@ public static partial class ConfigService
                                     }
                                 }
                             }
-                            else
+                            else if (!handled)
                             {
                                 resolvedPath = item.ExePath;
                             }

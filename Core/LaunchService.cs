@@ -6,7 +6,9 @@ public static class LaunchService
     {
         if (useAlt && !string.IsNullOrEmpty(item.AlternativeLaunchCommand))
             return (item.AlternativeLaunchCommand, adminOverride ?? item.IsAltAdmin);
-        return (item.ExePath ?? "", adminOverride ?? item.IsAdmin);
+        string path = item.ExePath ?? "";
+        var plugin = PlatformPlugins.Active(item.PlatformName);
+        return (plugin?.Supports(PlatformCapabilities.CustomLaunch) != true ? path : PlatformService.Call(plugin, p => p.LaunchTarget(path), ""), adminOverride ?? item.IsAdmin);
     }
 
     public static (string path, bool admin)? GetAlongsideTarget(AppItem item, bool requestAlongside = false)

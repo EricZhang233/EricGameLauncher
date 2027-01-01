@@ -144,21 +144,22 @@ internal static class CoreGapFeatures
         var steamFound = ItemService.CreateItem("Scan Steam Found", installedSteam, platform: "Steam");
         var scanned = new List<ScannedGame> { new() { Title = "Scan Steam Found", ExePath = installedSteam, PlatformBadge = "Steam" } };
 
-        var invalid = ScanService.FindInvalidGames(new List<AppItem> { userInvalid, userValid, protocol, steamGone, steamFound }, scanned, true, false);
+        var complete = new PlatformScanResult(scanned, new HashSet<string> { "Steam" }, new Dictionary<string, string>(), true);
+        var unavailable = complete with { Completed = new HashSet<string>(), Requested = new HashSet<string> { "Steam" } };
+        var invalid = ScanService.FindInvalidGames(new List<AppItem> { userInvalid, userValid, protocol, steamGone, steamFound }, complete);
         check(invalid.Any(x => x.ItemId == userInvalid.Id && x.PlatformBadge == "User"), "invalid scan flags a missing user target");
         check(!invalid.Any(x => x.ItemId == userValid.Id), "invalid scan keeps an existing user target");
         check(!invalid.Any(x => x.ItemId == protocol.Id), "invalid scan ignores protocol launches");
         check(invalid.Any(x => x.ItemId == steamGone.Id && x.PlatformBadge == "Steam"), "invalid scan flags a steam target that disappeared");
         check(!invalid.Any(x => x.ItemId == steamFound.Id), "invalid scan keeps a steam target reported by the scan");
-        var invalidWithoutSteam = ScanService.FindInvalidGames(new List<AppItem> { steamGone }, scanned, false, false);
+        var invalidWithoutSteam = ScanService.FindInvalidGames(new List<AppItem> { steamGone }, unavailable);
         check(!invalidWithoutSteam.Any(x => x.ItemId == steamGone.Id), "invalid scan skips steam validation when steam is unavailable");
 
-        var steamUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { installedSteam };
-        check(ScanService.IsItemStillInvalid(userInvalid, false, false, steamUrls, new HashSet<string>()), "still invalid for a missing user target");
-        check(!ScanService.IsItemStillInvalid(userValid, false, false, steamUrls, new HashSet<string>()), "still valid for an existing user target");
-        check(!ScanService.IsItemStillInvalid(steamGone, false, false, steamUrls, new HashSet<string>()), "still valid when steam cannot be validated");
-        check(ScanService.IsItemStillInvalid(steamGone, true, false, steamUrls, new HashSet<string>()), "still invalid when steam can validate and the path is gone");
-        check(!ScanService.IsItemStillInvalid(steamFound, true, false, steamUrls, new HashSet<string>()), "still valid when steam reports the installed path");
+        check((ScanService.Validate(userInvalid, unavailable) == GameValidity.Invalid), "still invalid for a missing user target");
+        check(!(ScanService.Validate(userValid, unavailable) == GameValidity.Invalid), "still valid for an existing user target");
+        check(!(ScanService.Validate(steamGone, unavailable) == GameValidity.Invalid), "still valid when steam cannot be validated");
+        check((ScanService.Validate(steamGone, complete) == GameValidity.Invalid), "still invalid when steam can validate and the path is gone");
+        check(!(ScanService.Validate(steamFound, complete) == GameValidity.Invalid), "still valid when steam reports the installed path");
 
         ItemService.AddItem(userInvalid);
         string missingUserSecond = @"C:\egl-scan-missing-user-2.exe";

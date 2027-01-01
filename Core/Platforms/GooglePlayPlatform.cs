@@ -1,19 +1,58 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Win32;
+[assembly: EricGameLauncher.RegisterPlatformAttribute<EricGameLauncher.GooglePlayPlatform>(40)]
 
 namespace EricGameLauncher;
+
+internal sealed class GooglePlayPlatform() : PlatformPlugin(GooglePlayPlatform.RegisteredName, "google", "googleplaygames://")
+{
+    internal const string RegisteredName = "Google Play Games";
+
+    public override PlatformCapabilities Capabilities => base.Capabilities | PlatformCapabilities.Manager |
+        PlatformCapabilities.Installation | PlatformCapabilities.Libraries | PlatformCapabilities.Identity | PlatformCapabilities.Validation;
+    public override PlatformAvailability Probe() => File.Exists(Path.Combine(GooglePlayGamesHelper.LibraryRoot(), "store.db"))
+        ? PlatformAvailability.Available : PlatformAvailability.Missing;
+    public override IEnumerable<string> DiscoverLibraries() => [GooglePlayGamesHelper.LibraryRoot()];
+    public override string? Identity(string path) => GooglePlayGamesHelper.LaunchPackageId(path) is string id ? Name + ":" + id : null;
+    public override GameValidity Validate(string path, IReadOnlyList<ScannedGame> games, bool includeLocal) =>
+        Identity(path) is string id && games.Any(game => game.PlatformBadge == Name && Identity(game.ExePath) == id)
+            ? GameValidity.Valid : GameValidity.Unknown;
+
+    public override bool IsManager(string path, string arguments)
+    {
+        string file = Path.GetFileName(path);
+        return (file.Equals("bootstrapper.exe", StringComparison.OrdinalIgnoreCase) || file.Equals("client.exe", StringComparison.OrdinalIgnoreCase))
+            && path.Replace('/', '\\').Contains("\\Google\\Play Games\\", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public override int SettingsVersion => 2;
+
+    public override void Migrate(int fromVersion, Dictionary<string, string> values)
+    {
+        if (fromVersion == 1) values.Remove(PlatformFields.RetiredShortcutsKey);
+    }
+
+    public override Task<PlatformRead> ScanAsync(CancellationToken token) =>
+        Task.FromResult(PlatformRead.FromLibrary(GooglePlayGamesHelper.TryScanLibrary()));
+}
 
 public static class GooglePlayGamesHelper
 {
     public static List<ScannedGame> GetInstalledGames() => TryScanLibrary() ?? [];
 
-    internal static List<ScannedGame>? TryScanLibrary()
+    internal static string LibraryRoot()
     {
         string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Google", "Play Games");
         using var registry = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Google\Play Games");
         if (registry?.GetValue("CustomInstallLocationUserAppDataFolder") is string custom && Directory.Exists(custom)) root = custom;
         else if (registry?.GetValue("UserLocalAppDataRoot") is string local) root = Path.Combine(local, "Google", "Play Games");
+        return root;
+    }
+
+    internal static List<ScannedGame>? TryScanLibrary()
+    {
+        string root = LibraryRoot();
         string database = Path.Combine(root, "store.db");
         if (!File.Exists(database)) return null;
         try
@@ -60,7 +99,7 @@ public static class GooglePlayGamesHelper
         LogService.Write("Scan", $"Google shortcut targets matched against packages={byPackage.Count}");
     }
 
-    private static string? LaunchPackageId(string? target)
+    internal static string? LaunchPackageId(string? target)
     {
         if (!Uri.TryCreate(target, UriKind.Absolute, out var uri)
             || !uri.Scheme.Equals("googleplaygames", StringComparison.OrdinalIgnoreCase)
@@ -94,7 +133,7 @@ public static class GooglePlayGamesHelper
             var display = details.FirstOrDefault(x => x.Number == 5).Data;
             if (display != null && String(Fields(display), 1) is { Length: > 0 } full) title = full;
             if (result.Any(x => x.ExePath == "googleplaygames://launch/?id=" + Uri.EscapeDataString(id))) continue;
-            result.Add(new ScannedGame { Title = string.IsNullOrWhiteSpace(title) ? id : title, ExePath = "googleplaygames://launch/?id=" + Uri.EscapeDataString(id), PlatformBadge = "Google Play Games" });
+            result.Add(new ScannedGame { Title = string.IsNullOrWhiteSpace(title) ? id : title, ExePath = "googleplaygames://launch/?id=" + Uri.EscapeDataString(id), PlatformBadge = GooglePlayPlatform.RegisteredName });
         }
         return result;
     }
