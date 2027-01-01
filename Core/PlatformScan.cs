@@ -7,15 +7,18 @@ public sealed record PlatformScanResult(List<ScannedGame> Games, IReadOnlySet<st
 {
     public IReadOnlySet<string> Requested { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     public IEnumerable<string> Unavailable => Requested.Except(Completed, StringComparer.OrdinalIgnoreCase).Except(Failures.Keys, StringComparer.OrdinalIgnoreCase);
-    public void RequireComplete()
-    {
-        if (Failures.Count > 0) throw new IOException(string.Join(Environment.NewLine, Failures.Select(x => x.Key + ": " + x.Value)));
-    }
+    public bool CanValidate(string platform) => Completed.Contains(platform) && !Failures.ContainsKey(platform);
 }
 
 public static class PlatformScan
 {
     public static readonly string[] Platforms = ["Steam", "Epic Games", "Xbox", "Google Play Games", "WeGame"];
+
+    internal static List<ScannedGame>? TryScanSteam() =>
+        SteamHelper.DetectSteamPath() is string root ? ReadSteam(SteamLibraries(root)) : null;
+
+    internal static List<ScannedGame>? TryScanEpic() =>
+        EpicGamesHelper.DetectEpicManifestDir() is string manifests ? ReadEpic(manifests) : null;
 
     public static string Identity(string? path)
     {
@@ -39,19 +42,18 @@ public static class PlatformScan
             token.ThrowIfCancellationRequested();
             try
             {
-                var found = await (scan != null ? scan(platform) : Task.Run(async () => platform switch
+                List<ScannedGame>? found = scan != null ? await scan(platform).WaitAsync(token) : await Task.Run(async () => platform switch
                 {
-                    "Steam" => SteamHelper.DetectSteamPath() is string root ? ReadSteam(SteamLibraries(root)) : [],
-                    "Epic Games" => EpicGamesHelper.DetectEpicManifestDir() is string manifests ? ReadEpic(manifests) : [],
+                    "Steam" => TryScanSteam(),
+                    "Epic Games" => TryScanEpic(),
                     "Xbox" => await ScanService.ScanXboxAsync(),
-                    "Google Play Games" => GooglePlayGamesHelper.GetInstalledGames(),
-                    "WeGame" => ScanService.ScanWeGame(),
+                    "Google Play Games" => GooglePlayGamesHelper.TryScanLibrary(),
+                    "WeGame" => WeGameHelper.TryScanLibrary(),
                     _ => throw new ArgumentOutOfRangeException(nameof(requested))
-                }, token)).WaitAsync(token);
+                }, token).WaitAsync(token);
+                if (found == null) continue;
                 games.AddRange(found);
-                if (scan != null || platform != "Steam" && platform != "Epic Games" ||
-                    platform == "Steam" && SteamHelper.DetectSteamPath() != null || platform == "Epic Games" && EpicGamesHelper.DetectEpicManifestDir() != null)
-                    completed.Add(platform);
+                completed.Add(platform);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
             catch (Exception ex) { failures[platform] = ex.Message; LogService.Write("Scan", platform + " incomplete", ex); }

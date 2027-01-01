@@ -99,11 +99,13 @@
   Scanner_DeleteInvalid: "删除失效项目"
   Scanner_Description: "扫描受支持游戏平台中已安装的游戏，包括 Steam、Epic Games、Xbox (UWP)、Google Play Games 和 WeGame。"
   Scanner_Failed: "扫描失败，请关闭后重新扫描。"
+  Scanner_Skipped: "以下平台扫描异常，已跳过：{0}"
   Refresh_Failed: "刷新失败，将稍后重试。"
   Shortcut_CreateFailed: "无法创建快捷方式，已保留原有入口。"
   ServerConfig_Invalid: "服务器配置格式无效。"
   Scanner_DeselectAll: "全不选"
   Scanner_ExistingGames: "已存在 ({0})"
+  Scanner_UnverifiedGames: "未验证 ({0}) · 平台缺失或扫描异常"
   Scanner_ImportAll: "导入全部新增项目"
   Scanner_ImportSelected: "导入选中的项目"
   Scanner_InvalidGames: "已失效 ({0})"
@@ -317,11 +319,13 @@
   Scanner_DeleteInvalid: "Delete Invalid"
   Scanner_Description: "Scans installed games from supported platforms, including Steam, Epic Games, Xbox (UWP), Google Play Games, and WeGame."
   Scanner_Failed: "Scan failed. Close this dialog and scan again."
+  Scanner_Skipped: "Skipped platforms with scan errors: {0}"
   Refresh_Failed: "Refresh failed. A retry will follow."
   Shortcut_CreateFailed: "Unable to create the shortcut. Existing entries have been preserved."
   ServerConfig_Invalid: "Invalid server configuration format."
   Scanner_DeselectAll: "Deselect All"
   Scanner_ExistingGames: "Existing ({0})"
+  Scanner_UnverifiedGames: "Unverified ({0}) — platform missing or scan failed"
   Scanner_ImportAll: "Import All New Items"
   Scanner_ImportSelected: "Import Selected Items"
   Scanner_InvalidGames: "Invalid ({0})"
@@ -523,6 +527,7 @@ CLI:
   MsgScanResults: "Scan Results:"
   MsgNewGames: "New:      {0} game(s)"
   MsgExistingGames: "Existing: {0} game(s)"
+  MsgUnverifiedGames: "Unverified ({0}) - platform missing or scan failed"
   MsgInvalidGames: "Invalid:  {0} game(s)"
   MsgNewGamesHeader: "New Games:"
   MsgInvalidGamesHeader: "Invalid Games:"
@@ -761,12 +766,13 @@ CLI:
       --google            Scan Google Play Games local encrypted library
       --wegame            Scan WeGame local encrypted installation manifest
       --all               Scan all platforms (default)
-      --classify          Show new/existing/invalid breakdown
+      --classify          Show new/existing/unverified/invalid breakdown
       --invalid           Show only invalid (broken) games
       --delete-invalid    Remove all invalid games
       --import            Auto-import all found games
     Invalid detection checks only selected platforms; all/default also checks local entries.
-    Incomplete scans cannot prove absence. A failed requested scan stops automatic actions.
+    Missing or failed platforms are skipped. Their games are excluded from invalidation and deletion.
+    Other platforms continue normally. JSON scanStatus lists completed, unavailable and failed platforms.
     --import cannot be combined with --invalid or --delete-invalid.
       --json              Output in JSON format
   Help_Search_Text: |

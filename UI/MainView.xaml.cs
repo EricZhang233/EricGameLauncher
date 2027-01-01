@@ -1285,23 +1285,20 @@ namespace EricGameLauncher
                     return;
                 }
                 var scan = await scanTask;
-                scan.RequireComplete();
                 var scannedGames = scan.Games;
                 if (session.IsCancellationRequested || !ReferenceEquals(_scanSession, session)) return;
 
                 LogService.Write("Scan", $"MenuScan_Click scannedGamesCount={scannedGames?.Count ?? 0}");
-
-                bool canValidateSteam = ScanService.CanValidateSteam;
-                bool canValidateEpic = ScanService.CanValidateEpic;
 
                 var allItems = _allItems.ToList();
                 var (newGames, existingGames) = ScanService.Classify(scannedGames ?? new List<ScannedGame>(), allItems);
 
                 LogService.Write("Scan", $"MenuScan_Click classification existing={existingGames.Count} new={newGames.Count}");
 
-                var invalidGames = ScanService.FindInvalidGames(_allItems.ToList(), scan);
+                var invalidGames = ScanService.FindInvalidGames(allItems, scan);
+                var unverifiedGames = ScanService.FindUnverifiedGames(allItems, scan);
 
-                scannerControl.ShowResults(newGames, existingGames, invalidGames);
+                scannerControl.ShowResults(newGames, existingGames, invalidGames, unverifiedGames, scan.Failures.Keys);
                     LogService.Write("Scan", "Scan Complete");
                     await dialogTask;
                 }

@@ -11,10 +11,12 @@ public static class WeGameHelper
     private static readonly uint[] Key = [0x21235321, 0x395f4025, 0x40412560, 0x402b2d24];
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
-    public static List<ScannedGame> GetInstalledGames()
+    public static List<ScannedGame> GetInstalledGames() => TryScanLibrary() ?? [];
+
+    internal static List<ScannedGame>? TryScanLibrary()
     {
         string database = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tencent", "WeGame", "WeGameCfg.info");
-        if (!File.Exists(database)) return [];
+        if (!File.Exists(database)) return null;
         try
         {
             var (ids, roots) = ReadManifest(database);

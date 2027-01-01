@@ -19,6 +19,7 @@ public sealed partial class ScannerDialogControl : ContentDialog
         InitializeComponent();
         ScannerNewGamesList.ItemsSource = _newGames;
         ScannerExistingGamesList.ItemsSource = _existingGames;
+        ScannerUnverifiedGamesList.ItemTemplate = ScannerExistingGamesList.ItemTemplate;
         ScannerInvalidGamesList.ItemsSource = _invalidGames;
         ApplyLocalization();
     }
@@ -30,6 +31,8 @@ public sealed partial class ScannerDialogControl : ContentDialog
         ScannerImportSelectedBtn.Content = Text.T("Scanner_ImportSelected");
         ScannerNewSelectAllBtn.Content = IsAllSelected(ScannerNewGamesList) ? Text.T("Scanner_DeselectAll") : Text.T("Scanner_SelectAll");
         ScannerInvalidSelectAllBtn.Content = IsAllSelected(ScannerInvalidGamesList) ? Text.T("Scanner_DeselectAll") : Text.T("Scanner_SelectAll");
+        ScannerUnverifiedSelectAllBtn.Content = Text.T("Scanner_SelectAll");
+        ScannerUnverifiedDeselectAllBtn.Content = Text.T("Scanner_DeselectAll");
         ScannerLoadingText.Text = Text.T("Scanner_Loading");
         ScannerDescriptionText.Text = Text.T("Scanner_Description");
     }
@@ -50,14 +53,20 @@ public sealed partial class ScannerDialogControl : ContentDialog
         ScannerDescriptionText.Text = Text.T("Scanner_Failed") + " " + error.Message;
     }
 
-    public void ShowResults(IEnumerable<ScannedGame> newGames, IEnumerable<ScannedGame> existingGames, IEnumerable<ScannedGame> invalidGames)
+    public void ShowResults(IEnumerable<ScannedGame> newGames, IEnumerable<ScannedGame> existingGames, IEnumerable<ScannedGame> invalidGames, IReadOnlyList<ScannedGame> unverifiedGames, IEnumerable<string> failures)
     {
+        if (failures.Any())
+            ScannerDescriptionText.Text = string.Format(Text.T("Scanner_Skipped"), string.Join(", ", failures));
         _newGames.Clear();
         _existingGames.Clear();
         _invalidGames.Clear();
         foreach (var game in newGames) _newGames.Add(game);
         foreach (var game in existingGames) _existingGames.Add(game);
         foreach (var game in invalidGames) _invalidGames.Add(game);
+        ScannerUnverifiedGamesList.ItemsSource = unverifiedGames;
+        ScannerUnverifiedGamesList.SelectedItems.Clear();
+        ScannerUnverifiedGamesHeader.Text = string.Format(Text.T("Scanner_UnverifiedGames"), unverifiedGames.Count);
+        ScannerUnverifiedGamesSection.Visibility = unverifiedGames.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         ScannerNewGamesHeader.Text = string.Format(Text.T("Scanner_NewGames"), _newGames.Count);
         ScannerExistingGamesHeader.Text = string.Format(Text.T("Scanner_ExistingGames"), _existingGames.Count);
@@ -120,6 +129,12 @@ public sealed partial class ScannerDialogControl : ContentDialog
         if (IsAllSelected(ScannerNewGamesList)) ScannerNewGamesList.SelectedItems.Clear();
         else ScannerNewGamesList.SelectAll();
     }
+
+    private void ScannerUnverifiedSelectAllBtn_Click(object sender, RoutedEventArgs e) =>
+        ScannerUnverifiedGamesList.SelectAll();
+
+    private void ScannerUnverifiedDeselectAllBtn_Click(object sender, RoutedEventArgs e) =>
+        ScannerUnverifiedGamesList.SelectedItems.Clear();
 
     private void ScannerInvalidGamesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {

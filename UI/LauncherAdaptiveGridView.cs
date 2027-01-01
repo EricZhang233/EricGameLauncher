@@ -11,7 +11,8 @@ public sealed class LauncherAdaptiveGridView : GridView
     public double DesiredWidth { get => (double)GetValue(DesiredWidthProperty); set => SetValue(DesiredWidthProperty, value); }
     private ScrollViewer? _scrollViewer;
     private Thickness? _basePadding;
-    private double _calculatedItemWidth = double.NaN;
+    private ItemsWrapGrid? _itemsPanel;
+    private XamlRoot? _attachedRoot;
     public event Action<AppItem>? ActivationRequested;
 
     protected override DependencyObject GetContainerForItemOverride() => new LauncherGridViewItem(item => ActivationRequested?.Invoke(item));
@@ -58,23 +59,13 @@ public sealed class LauncherAdaptiveGridView : GridView
         double availableWidth = viewportWidth - leftInset - rightInset;
 
         double columns = Math.Max(1, Math.Round(availableWidth / DesiredWidth));
-        var margin = ContainerFromIndex(0) is FrameworkElement first ? first.Margin : default;
-        double calculatedWidth = availableWidth / columns - margin.Left - margin.Right;
-        if (!double.IsFinite(calculatedWidth) || calculatedWidth <= 0)
+        double scale = XamlRoot?.RasterizationScale ?? 1;
+        double slotWidth = Math.Floor((availableWidth * scale - 1) / columns) / scale;
+        if (!double.IsFinite(slotWidth) || slotWidth <= 0)
             return;
 
-        if (Math.Abs(_calculatedItemWidth - calculatedWidth) <= 0.01)
-            return;
-
-        _calculatedItemWidth = calculatedWidth;
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(itemsPanel); i++)
-        {
-            if (VisualTreeHelper.GetChild(itemsPanel, i) is FrameworkElement container
-                && (!double.IsFinite(container.Width) || Math.Abs(container.Width - calculatedWidth) > 0.01))
-            {
-                container.Width = calculatedWidth;
-            }
-        }
+        if (itemsPanel.ItemWidth != slotWidth)
+            itemsPanel.ItemWidth = slotWidth;
     }
 
     private double GetReservedVerticalScrollbarWidth()
@@ -88,6 +79,12 @@ public sealed class LauncherAdaptiveGridView : GridView
     private void AttachScrollViewer()
     {
         DetachScrollViewer();
+        _itemsPanel = ItemsPanelRoot as ItemsWrapGrid;
+        if (_itemsPanel != null)
+            _itemsPanel.SizeChanged += Panel_SizeChanged;
+        _attachedRoot = XamlRoot;
+        if (_attachedRoot != null)
+            _attachedRoot.Changed += Root_Changed;
         _scrollViewer = FindScrollViewer(this);
         if (_scrollViewer != null)
         {
@@ -98,8 +95,22 @@ public sealed class LauncherAdaptiveGridView : GridView
         RecalculateAdaptiveWidth();
     }
 
+    private void Root_Changed(XamlRoot sender, XamlRootChangedEventArgs args) => RecalculateAdaptiveWidth();
+
+    private void Panel_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width != e.PreviousSize.Width)
+            RecalculateAdaptiveWidth();
+    }
+
     private void DetachScrollViewer()
     {
+        if (_itemsPanel != null)
+            _itemsPanel.SizeChanged -= Panel_SizeChanged;
+        _itemsPanel = null;
+        if (_attachedRoot != null)
+            _attachedRoot.Changed -= Root_Changed;
+        _attachedRoot = null;
         if (_scrollViewer != null)
         {
             _scrollViewer.ViewChanged -= ScrollViewer_ViewChanged;
@@ -139,8 +150,6 @@ public sealed class LauncherAdaptiveGridView : GridView
             content.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             content.VerticalContentAlignment = VerticalAlignment.Stretch;
         }
-        if (element is FrameworkElement container && double.IsFinite(_calculatedItemWidth))
-            container.Width = _calculatedItemWidth;
     }
 
 }

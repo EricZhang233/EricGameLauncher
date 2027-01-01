@@ -7,18 +7,17 @@ public static class ScanService
     public static async Task<List<ScannedGame>> ScanAllAsync(CancellationToken cancellationToken = default)
     {
         var result = await PlatformScan.RunAsync(token: cancellationToken);
-        result.RequireComplete();
         return result.Games;
     }
 
     public static List<ScannedGame> ScanSteam()
     {
-        return SteamHelper.DetectSteamPath() is string root ? PlatformScan.ReadSteam(PlatformScan.SteamLibraries(root)) : [];
+        return PlatformScan.TryScanSteam() ?? [];
     }
 
     public static List<ScannedGame> ScanEpic()
     {
-        return EpicGamesHelper.DetectEpicManifestDir() is string root ? PlatformScan.ReadEpic(root) : [];
+        return PlatformScan.TryScanEpic() ?? [];
     }
 
     public static List<ScannedGame> ScanWeGame() => WeGameHelper.GetInstalledGames();
@@ -70,6 +69,16 @@ public static class ScanService
         return FindInvalidGames(allItems, new(scannedGames, scope, new Dictionary<string, string>(), true));
     }
 
+    public static List<ScannedGame> FindUnverifiedGames(List<AppItem> allItems, PlatformScanResult result)
+    {
+        var skipped = result.Unavailable.Concat(result.Failures.Keys).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var games = new List<ScannedGame>();
+        foreach (var item in allItems)
+            if (item.PlatformName is string platform && skipped.Contains(platform))
+                games.Add(FromLibraryItem(item, platform));
+        return games;
+    }
+
     public static List<ScannedGame> FindInvalidGames(List<AppItem> allItems, PlatformScanResult result)
     {
         var scannedGames = result.Games;
@@ -80,15 +89,16 @@ public static class ScanService
             if (IsFileOrDirectoryExists(item.ExePath)) continue;
 
             string? platformName = item.PlatformName;
+            if (platformName != null && PlatformScan.Platforms.Contains(platformName, StringComparer.OrdinalIgnoreCase) &&
+                !result.CanValidate(platformName)) continue;
 
             if (platformName == "Steam" || platformName == "Epic Games" || platformName == "Xbox")
             {
-                if (!result.Completed.Contains(platformName) || result.Failures.ContainsKey(platformName)) continue;
 
                 if (platformName == "Xbox")
                 {
                     if (!StoreHelper.IsAppInstalled(item.ExePath))
-                        invalidGames.Add(CreateInvalidGame(item, platformName));
+                        invalidGames.Add(FromLibraryItem(item, platformName));
                     continue;
                 }
 
@@ -97,12 +107,12 @@ public static class ScanService
                     PlatformScan.Identity(item.ExePath) == PlatformScan.Identity(game.ExePath));
 
                 if (!found)
-                    invalidGames.Add(CreateInvalidGame(item, platformName));
+                    invalidGames.Add(FromLibraryItem(item, platformName));
             }
             else
             {
                 if (result.IncludeLocal && IsUserLaunchTargetInvalid(item.ExePath))
-                    invalidGames.Add(CreateInvalidGame(item, "User"));
+                    invalidGames.Add(FromLibraryItem(item, "User"));
             }
         }
 
@@ -184,6 +194,20 @@ public static class ScanService
             : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     }
 
+    private static HashSet<string>? RecheckLibrary(List<ScannedGame> games, string platform, Func<List<ScannedGame>?> read)
+    {
+        if (!games.Any(x => x.PlatformBadge == platform)) return null;
+        try
+        {
+            return read()?.Select(game => game.ExePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception ex)
+        {
+            LogService.Write("Scan", platform + " deletion check failed", ex);
+            return null;
+        }
+    }
+
     public static int DeleteInvalidGames(List<ScannedGame> games) => DeleteInvalidGamesDetailed(games).Changed;
 
     public static ScanActionResult DeleteInvalidGamesDetailed(List<ScannedGame> games)
@@ -191,10 +215,12 @@ public static class ScanService
         using (LogService.StartOperation("Scan", "DeleteInvalidGames"))
         {
             var processedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            bool canValidateSteam = games.Any(x => x.PlatformBadge == "Steam") && CanValidateSteam;
-            bool canValidateEpic = games.Any(x => x.PlatformBadge == "Epic Games") && CanValidateEpic;
-            var steamInstalledUrls = canValidateSteam ? GetSteamInstalledUrls() : [];
-            var epicInstalledUrls = canValidateEpic ? GetEpicInstalledUrls() : [];
+            var steam = RecheckLibrary(games, "Steam", PlatformScan.TryScanSteam);
+            var epic = RecheckLibrary(games, "Epic Games", PlatformScan.TryScanEpic);
+            bool canValidateSteam = steam != null;
+            bool canValidateEpic = epic != null;
+            HashSet<string> steamInstalledUrls = steam ?? [];
+            HashSet<string> epicInstalledUrls = epic ?? [];
             var idsToRemove = new List<string>();
 
             foreach (var game in games)
@@ -235,7 +261,7 @@ public static class ScanService
         catch { return false; }
     }
 
-    private static ScannedGame CreateInvalidGame(AppItem i, string? badge)
+    private static ScannedGame FromLibraryItem(AppItem i, string? badge)
     {
         return new ScannedGame
         {

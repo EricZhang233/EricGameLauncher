@@ -100,6 +100,20 @@ internal static class RemainingFeatures
         check(ScanService.FindInvalidGames([valid, other, local, ItemService.CreateItem("Epic", "com.epicgames.launcher://apps/missing", platform: "Epic Games")], result).Single().ExePath == other.ExePath, "Remaining selected platform invalidation excludes local and unscanned platforms");
         var failed = await PlatformScan.RunAsync(["Steam"], scan: _ => throw new IOException("offline library"));
         check(failed.Failures.ContainsKey("Steam") && failed.Completed.Count == 0 && ScanService.FindInvalidGames([other], failed).Count == 0, "Remaining incomplete scan never proves absence");
+        var mixed = await PlatformScan.RunAsync(scan: platform => platform == "Steam"
+            ? Task.FromResult(new List<ScannedGame> { game })
+            : throw new IOException("offline library"));
+        var wegame = ItemService.CreateItem("WeGame", Path.Combine(root, "missing-wegame.exe"), platform: "WeGame");
+        var google = ItemService.CreateItem("Google", Path.Combine(root, "missing-google.exe"), platform: "Google Play Games");
+        check(mixed.Games.Single() == game && ScanService.FindInvalidGames([wegame, google, other], mixed).Single().ExePath == other.ExePath,
+            "Failed platforms do not invalidate local targets or suppress successful scans");
+        check(ScanService.FindUnverifiedGames([wegame, google, other, local], mixed).Count == 2 &&
+            ScanService.FindUnverifiedGames([wegame, google], failed).Count == 0, "Only requested failed platforms contribute unverified entries");
+        var unavailable = mixed with { Failures = new Dictionary<string, string>() };
+        check(ScanService.FindUnverifiedGames([wegame, valid, local], unavailable).Single().ItemId == wegame.Id,
+            "Missing platform entries keep their library identity in the unverified group");
+        check(unavailable.Unavailable.Contains("WeGame") && ScanService.FindInvalidGames([wegame, google, local], unavailable).Single().ExePath == local.ExePath,
+            "Missing platforms are skipped while local games are still checked");
         var empty = await PlatformScan.RunAsync(["Steam"], scan: _ => Task.FromResult(new List<ScannedGame>()));
         check(empty.Completed.Contains("Steam") && ScanService.FindInvalidGames([other], empty).Count == 1, "Remaining complete empty library differs from unavailable library");
         string library = Path.Combine(root, "steam-library");

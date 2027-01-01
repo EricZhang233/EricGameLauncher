@@ -507,7 +507,10 @@ public static class CliService
             if (google) requested.Add("Google Play Games");
             if (wegame) requested.Add("WeGame");
             var scan = await PlatformScan.RunAsync(all ? null : requested);
-            scan.RequireComplete();
+            var scanStatus = new { scan.Requested, scan.Completed, scan.Unavailable, scan.Failures };
+            if (!_jsonMode)
+                foreach (var failure in scan.Failures)
+                    WriteLine(string.Format(Text.Cli("MsgScanFailed"), failure.Key, failure.Value), ConsoleColor.Yellow);
             var scannedGames = scan.Games;
 
             if (classify || invalid || deleteInvalid)
@@ -515,11 +518,13 @@ public static class CliService
                 var allItems = ConfigService.LoadItems();
                 var (newGames, existingGames) = ScanService.Classify(scannedGames, allItems);
                 var invalidGames = ScanService.FindInvalidGames(allItems, scan);
+                var unverifiedGames = classify ? ScanService.FindUnverifiedGames(allItems, scan) : new List<ScannedGame>();
 
                 if (deleteInvalid)
                 {
                     var count = ScanService.DeleteInvalidGames(invalidGames);
-                    WriteLine(string.Format(Text.Cli("MsgRemovedInvalid"), count), ConsoleColor.Green);
+                    if (_jsonMode) WriteJson(new { scanStatus, removed = count });
+                    else WriteLine(string.Format(Text.Cli("MsgRemovedInvalid"), count), ConsoleColor.Green);
                     return 0;
                 }
 
@@ -527,10 +532,11 @@ public static class CliService
                 {
                     WriteJson(new
                     {
-                        scanStatus = new { scan.Requested, scan.Completed, scan.Unavailable },
+                        scanStatus,
                         newGames = newGames.Select(g => new { g.Title, g.ExePath, g.PlatformBadge }),
                         imported = import ? ItemService.ImportGames(newGames) : 0,
                         existingGames = existingGames.Select(g => new { g.Title, g.ExePath, g.PlatformBadge }),
+                        unverifiedGames = unverifiedGames.Select(g => new { g.Title, g.ExePath, g.PlatformBadge, g.ItemId }),
                         invalidGames = invalid || classify
                             ? invalidGames.Select(g => new { g.Title, g.ExePath, g.PlatformBadge, g.ItemId })
                             : null
@@ -571,6 +577,14 @@ public static class CliService
                         WriteLine(string.Format(Text.Cli("FmtScanGameEntry"), game.PlatformBadge, game.Title));
                 }
 
+                if (unverifiedGames.Count > 0)
+                {
+                    WriteLine();
+                    WriteLine(string.Format(Text.Cli("MsgUnverifiedGames"), unverifiedGames.Count), ConsoleColor.Yellow);
+                    foreach (var game in unverifiedGames)
+                        WriteLine(string.Format(Text.Cli("FmtScanGameEntry"), game.PlatformBadge, game.Title));
+                }
+
                 if (invalidGames.Count > 0)
                 {
                     WriteLine();
@@ -594,7 +608,7 @@ public static class CliService
             if (_jsonMode)
             {
                 int imported = import ? ItemService.ImportGames(scannedGames) : 0;
-                WriteJson(new { imported, scannedGames = scannedGames.Select(g => new { g.Title, g.ExePath, g.PlatformBadge }) });
+                WriteJson(new { scanStatus, imported, scannedGames = scannedGames.Select(g => new { g.Title, g.ExePath, g.PlatformBadge }) });
                 return 0;
             }
 

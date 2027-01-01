@@ -20,7 +20,7 @@ Use the CLI when the user wants to control their EricGameLauncher library from a
 8. A failed launch returns an error; it does not mean the game was started.
 9. A corrupt configuration is preserved and writes fail explicitly. Restore its `.bak` or repair it before retrying. Concurrent item modifications are serialized across processes.
 10. Options are checked before configuration writes: valued options require a value, Booleans accept only true/false/1/0, and unknown, repeated or conflicting options fail. An edit requires at least one change option.
-11. Scan selection limits invalid detection to the selected platforms; only all/default scans include local entries. Unavailable or incomplete platform scans do not prove uninstallation. A failed requested scan stops automatic actions. `--import` cannot be combined with `--invalid` or `--delete-invalid`; this is rejected before scanning in both output formats.
+11. Scan selection limits invalid detection to the selected platforms; only all/default scans include local entries. Unavailable or incomplete platform scans do not prove uninstallation. Missing or failed platforms are excluded from invalidation and deletion. Other platforms continue scanning and support automatic actions. JSON `scanStatus` reports requested, completed, unavailable and failed platforms. `--import` cannot be combined with `--invalid` or `--delete-invalid`; this is rejected before scanning in both output formats.
 
 ## Commands
 
@@ -49,6 +49,7 @@ Edits retain concurrent changes to other fields. A conflicting change returns an
 - `restore --id <id> | --recycle-id <recycleId> | --title <title> | --all` — restore items from the recycle bin; restore fails if the main list already holds the same path or ID
 - `recycle --list | --mark <id> | --empty | --purge | --clean [--json]` — manage the recycle bin (for `--mark`, an item ID or recycle ID is accepted)
 - `scan [--steam | --epic | --xbox | --google | --wegame | --all] [--classify] [--invalid] [--delete-invalid] [--import] [--json]` — scan for installed games
+  `--classify` lists saved entries from missing or failed platforms separately as `unverifiedGames` in JSON. Unselected platforms are excluded.
 - `search <query> [--json]` — search by title, path, pinyin, or pinyin initials
 - `sort --list | --id <id> --move-up | --move-down | --swap-with <id>` — reorder items
 

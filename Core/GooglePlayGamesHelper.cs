@@ -6,14 +6,16 @@ namespace EricGameLauncher;
 
 public static class GooglePlayGamesHelper
 {
-    public static List<ScannedGame> GetInstalledGames()
+    public static List<ScannedGame> GetInstalledGames() => TryScanLibrary() ?? [];
+
+    internal static List<ScannedGame>? TryScanLibrary()
     {
         string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Google", "Play Games");
         using var registry = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Google\Play Games");
         if (registry?.GetValue("CustomInstallLocationUserAppDataFolder") is string custom && Directory.Exists(custom)) root = custom;
         else if (registry?.GetValue("UserLocalAppDataRoot") is string local) root = Path.Combine(local, "Google", "Play Games");
         string database = Path.Combine(root, "store.db");
-        if (!File.Exists(database)) return [];
+        if (!File.Exists(database)) return null;
         try
         {
             byte[] key = ProtectedData.Unprotect(File.ReadAllBytes(Path.Combine(root, "app_library_encryption_key")), null, DataProtectionScope.CurrentUser);

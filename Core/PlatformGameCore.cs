@@ -580,50 +580,40 @@ public static class StoreHelper
 
     public static async Task<List<ScannedGame>> GetAllInstalledGamesAsync()
     {
-        var results = new List<ScannedGame>();
-        try
+        var packages = _packageManager.FindPackagesForUser(string.Empty)
+            .Where(package => !package.IsFramework && !package.IsResourcePackage).ToArray();
+        var tasks = new List<Task<ScannedGame?>>();
+        using var concurrency = new SemaphoreSlim(4);
+
+        foreach (var package in packages)
         {
-            var packages = _packageManager.FindPackagesForUser(string.Empty);
-            var tasks = new List<Task<ScannedGame?>>();
-            using var concurrency = new SemaphoreSlim(4);
-
-            foreach (var package in packages)
+            tasks.Add(Task.Run(async () =>
             {
-                if (package.IsFramework || package.IsResourcePackage) continue;
-
-                tasks.Add(Task.Run(async () =>
+                await concurrency.WaitAsync();
+                try
                 {
-                    await concurrency.WaitAsync();
-                    try
+                    var entries = await package.GetAppListEntriesAsync();
+                    if (entries == null || entries.Count == 0) return null;
+
+                    var entry = entries[0];
+                    string aumid = entry.AppUserModelId;
+
+                    if (await IsGameAsync(LauncherConstants.UwpAppsFolderPrefix + aumid))
                     {
-                        var entries = await package.GetAppListEntriesAsync();
-                        if (entries == null || entries.Count == 0) return null;
-
-                        var entry = entries[0];
-                        string aumid = entry.AppUserModelId;
-                        string pfn = package.Id.FamilyName;
-
-                        if (await IsGameAsync(LauncherConstants.UwpAppsFolderPrefix + aumid))
+                        return new ScannedGame
                         {
-                            return new ScannedGame
-                            {
-                                Title = entry.DisplayInfo.DisplayName ?? package.DisplayName,
-                                ExePath = LauncherConstants.UwpAppsFolderPrefix + aumid,
-                                PlatformBadge = "Xbox"
-                            };
-                        }
+                            Title = entry.DisplayInfo.DisplayName ?? package.DisplayName,
+                            ExePath = LauncherConstants.UwpAppsFolderPrefix + aumid,
+                            PlatformBadge = "Xbox"
+                        };
                     }
-                    catch { }
-                    finally { concurrency.Release(); }
-                    return null;
-                }));
-            }
-
-            var games = await Task.WhenAll(tasks);
-            results.AddRange(games.Where(g => g != null)!);
+                }
+                finally { concurrency.Release(); }
+                return null;
+            }));
         }
-        catch (Exception) { }
 
-        return results;
+        var games = await Task.WhenAll(tasks);
+        return games.OfType<ScannedGame>().ToList();
     }
 }
