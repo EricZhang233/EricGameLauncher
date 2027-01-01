@@ -135,8 +135,8 @@ internal static class CoreGapFeatures
         string existing = Path.Combine(root, "scan-existing.exe");
         File.WriteAllText(existing, "stub");
         string missingUser = @"C:\egl-scan-missing-user.exe";
-        string missingSteam = @"C:\egl-scan-missing-steam.exe";
-        string installedSteam = @"C:\egl-scan-installed-steam.exe";
+        string missingSteam = "steam://rungameid/123456";
+        string installedSteam = "steam://rungameid/654321";
         var userInvalid = ItemService.CreateItem("Scan User Invalid", missingUser);
         var userValid = ItemService.CreateItem("Scan User Valid", existing);
         var protocol = ItemService.CreateItem("Scan Protocol", "egl-test://run/1");
