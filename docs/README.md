@@ -15,9 +15,7 @@
 - [游戏平台适配](GamePlatform.md)说明插件契约、接入、配置和验收。
 - [更新与发行组件](Updates.md)说明更新器、迁移与安装组件。
 - [日志与故障定位](Diagnostics.md)提供按现象定位的入口。
-
-[源码与文档索引](SourceIndex.md)按文件定位对应说明。
-
+- [源码与文档索引](SourceIndex.md)按文件定位对应说明。
 - [公告与更新历史](Announcements.md)说明公告状态和历史视图。
 - [旧版本配置导入](LegacyImport.md)说明旧目录导入与清理。
 - [布局与界面资源](UiLayout.md)说明网格、绑定和嵌入资源。
