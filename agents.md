@@ -37,5 +37,5 @@
 
 ### 八、游戏平台适配
 
-- 新增或修改游戏平台适配时，遵循 [平台适配规范](docs/platform-development.md)。公共底层放在 `Core/`，每个平台的注册声明和实现放在 `Core/Platforms/` 下同一个插件文件中。开发文档统一从 [文档索引](docs/README.md) 进入。
-- 平台插件仅选择[标准错误码和配置字段](docs/platform-messages.md)，不得定义显示文案、配置标签或传入替换文本。公共文案存入 `text.yaml`，`<ptn>` 只由底层替换为注册声明中的平台名。
+- 新增或修改游戏平台适配时，遵循 [平台适配规范](docs/GamePlatform.md)。公共底层放在 `Core/`，每个平台的注册声明和实现放在 `Core/Platforms/` 下同一个插件文件中。开发文档统一从 [文档索引](docs/README.md) 进入。
+- 平台插件仅选择[标准错误码和配置字段](docs/GamePlatform.md#messages)，不得定义显示文案、配置标签或传入替换文本。公共文案存入 `text.yaml`，`<ptn>` 只由底层替换为注册声明中的平台名。
